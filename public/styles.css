@@ -316,3 +316,41 @@ a { color: #d7dbe1; }
   .tabs { gap: 4px; }
   .tab { padding: 10px 12px; font-size: 0.84rem; }
 }
+/* Extra polish */
+.login-card .muted { color: #a3acb7; }
+.login-card code { background: #0f1217; }
+#appView { margin-top: 4px; }
+.panel-header h2 { display: flex; align-items: center; gap: 10px; }
+.table td .muted { color: #8a939e !important; }
+input[type="date"] { color-scheme: dark; }
+input[type="number"] { color-scheme: dark; }
+
+/* subtle section separation */
+#tab-dashboard .card + .card,
+#tab-dashboard .cards-2 + .card { margin-top: 18px; }
+
+/* make dashboard top feel stronger */
+#tab-dashboard .panel-header, #tab-vehicles .panel-header, #tab-partners .panel-header, #tab-notifications .panel-header, #tab-users .panel-header {
+  padding-bottom: 4px;
+}
+
+/* action buttons in tables */
+.table .btn.small { background: #20262f; border-color: #3a4350; color: #d9dde3; }
+.table .btn.small:hover { background: #2a323d; color: #fff; border-color: #5a6573; }
+
+/* login button full width on mobile feel */
+.login-card .btn-primary { min-width: 140px; }
+
+/* better empty/loading */
+.empty { background: transparent; }
+
+/* selection in inputs */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #eef0f3;
+  -webkit-box-shadow: 0 0 0px 1000px #11151a inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* modal content spacing */
+#modalBody .table-wrap { margin-top: 8px; }
+#modalBody h4:first-child { margin-top: 8px; }
