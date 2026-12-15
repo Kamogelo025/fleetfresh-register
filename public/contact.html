@@ -1,0 +1,119 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact Us | FleetFresh</title>
+  <meta name="description" content="Contact FleetFresh for e-hailing vehicle deep-cleaning bookings. Visit us at 39 Mozart LN, Midrand Noordwyke.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand brand-link" href="/">
+      <div class="logo">FF</div>
+      <div>
+        <div class="brand-name">FleetFresh</div>
+        <div class="brand-tag">A fresher ride, every six months.</div>
+      </div>
+    </a>
+    <div class="topbar-right">
+      <nav class="top-nav">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/#book" class="nav-link">Book a Wash</a>
+        <a href="/contact.html" class="nav-link active-link">Contact</a>
+        <a href="/#staff-login" class="btn-small-ghost" style="text-decoration:none;">Staff Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Get in touch</p>
+        <h1>Contact FleetFresh</h1>
+        <p class="hero-lead">Have a question, need to book a deep wash, or want to register your fleet? We're here to help.</p>
+      </div>
+    </section>
+
+    <section class="section container">
+      <div class="booking-layout">
+        <div class="card">
+          <p class="eyebrow">Send us a message</p>
+          <h2>Enquiry Form</h2>
+          <p class="muted">Leave your details and message and we'll get back to you.</p>
+          <form id="contactForm" class="form-grid two">
+            <label>Full name * <input name="name" required placeholder="Your name"></label>
+            <label>Phone number * <input name="phone" required placeholder="e.g. 071 234 5678"></label>
+            <label style="grid-column:1/-1">Email (optional) <input name="email" type="email" placeholder="you@example.com"></label>
+            <label style="grid-column:1/-1">Message * <textarea name="message" required placeholder="How can we help you?" style="min-height:140px"></textarea></label>
+            <div class="form-actions" style="grid-column:1/-1">
+              <button type="submit" class="btn btn-primary">Send Enquiry</button>
+              <span id="contactMsg" class="msg"></span>
+            </div>
+          </form>
+          <p class="muted small-note">For booking requests, you can also use our <a href="/#book">online booking form</a>.</p>
+        </div>
+
+        <div class="card">
+          <p class="eyebrow">Visit or reach us</p>
+          <h3>Contact Details</h3>
+          <div class="contact-detail-list">
+            <div class="contact-detail">
+              <div class="contact-detail-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 22s7-5.4 7-11.2A7 7 0 1 0 5 10.8C5 16.6 12 22 12 22Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.7" stroke="currentColor" stroke-width="1.8"/></svg>
+              </div>
+              <div>
+                <div class="k">Site Address</div>
+                <div class="v">39 Mozart LN, Midrand Noordwyke</div>
+              </div>
+            </div>
+            <div class="contact-detail">
+              <div class="contact-detail-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </div>
+              <div>
+                <div class="k">Service</div>
+                <div class="v">E-hailing vehicle deep cleaning</div>
+              </div>
+            </div>
+            <div class="contact-detail">
+              <div class="contact-detail-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7l8 6 8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
+              </div>
+              <div>
+                <div class="k">Bookings</div>
+                <div class="v"><a href="/#book">Book online</a> or visit us on site</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="map-card">
+            <div class="map-placeholder">
+              <div class="map-pin">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 22s7-5.4 7-11.2A7 7 0 1 0 5 10.8C5 16.6 12 22 12 22Z" fill="#8fd6f5" stroke="#4fa9d6" stroke-width="1.5"/><circle cx="12" cy="10" r="2.7" fill="#fff"/></svg>
+              </div>
+              <p class="map-address">39 Mozart LN, Midrand Noordwyke</p>
+              <a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=39+Mozart+LN%2C+Midrand+Noordwyke">Open in Google Maps</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>FleetFresh</span>
+    <span class="muted">39 Mozart LN, Midrand Noordwyke</span>
+  </footer>
+
+  <script>
+    document.getElementById('contactForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const msg = document.getElementById('contactMsg');
+      msg.textContent = 'Thank you for your enquiry. Please also feel free to visit us at 39 Mozart LN, Midrand Noordwyke.';
+      msg.className = 'msg ok';
+      e.target.reset();
+    });
+  </script>
+</body>
+</html>

@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FleetFresh Register</title>
+  <title>FleetFresh | E-hailing Deep-Cleaning Service</title>
+  <meta name="description" content="FleetFresh provides scheduled interior deep-cleaning for e-hailing vehicles. Register your vehicle and book a R400 deep wash every six months.">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
+    <div class="brand" id="brandHome" role="button" tabindex="0">
       <div class="logo">FF</div>
       <div>
         <div class="brand-name">FleetFresh</div>
@@ -16,38 +17,191 @@
       </div>
     </div>
     <div class="topbar-right">
-      <span id="userBadge" class="muted"></span>
+      <nav class="top-nav" id="publicNav">
+        <a href="#book" class="nav-link">Book a Wash</a>
+        <a href="#how" class="nav-link">How to Register</a>
+        <a href="/contact.html" class="nav-link">Contact Us</a>
+        <button id="staffLoginBtn" class="btn btn-small-ghost">Staff Login</button>
+      </nav>
+      <span id="userBadge" class="muted hidden"></span>
       <button id="logoutBtn" class="btn btn-ghost small hidden">Log out</button>
     </div>
   </header>
 
-  <main class="container">
-    <!-- LOGIN -->
-    <section id="loginView" class="card login-card">
-      <h1>Sign in</h1>
-      <p class="muted">FleetFresh vehicle deep-clean register. Authorised staff only.</p>
-      <form id="loginForm" class="form-grid">
-        <label>Username <input name="username" autocomplete="username" required></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary">Sign in</button>
+  <!-- PUBLIC LANDING -->
+  <main id="landingView">
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">E-hailing vehicle deep-cleaning</p>
+          <h1>Fresh. Clean. Ready for every ride.</h1>
+          <p class="hero-lead">FleetFresh is a dedicated deep-cleaning service for e-hailing vehicles. We help drivers keep their cars passenger-ready with a scheduled interior deep wash every six months for <strong>R400</strong>.</p>
+          <div class="hero-actions">
+            <a href="#book" class="btn btn-primary">Book Your Deep Wash</a>
+            <a href="#check-booking" class="btn">Check Booking Status</a>
+          </div>
+          <div class="hero-points">
+            <span class="hero-point">Interior-focused deep clean</span>
+            <span class="hero-point">6-month service cycle</span>
+            <span class="hero-point">Simple booking & tracking</span>
+          </div>
         </div>
-        <div id="loginError" class="error"></div>
-      </form>
-      <p class="muted small-note">Default first-run admin: <code>admin</code> / <code>fleetfresh123</code> (change via env vars).</p>
+        <div class="hero-panel card">
+          <div class="panel-kicker">Quick Booking</div>
+          <h3>Register & request a date</h3>
+          <p class="muted">Submit your details and preferred date. Our admin team will confirm a suitable booking slot.</p>
+          <div class="mini-steps">
+            <div class="mini-step"><span>1</span> Register your vehicle</div>
+            <div class="mini-step"><span>2</span> Choose preferred date</div>
+            <div class="mini-step"><span>3</span> Admin confirms slot</div>
+          </div>
+          <a href="#book" class="btn btn-primary btn-block">Get Started</a>
+        </div>
+      </div>
     </section>
 
-    <!-- APP -->
-    <section id="appView" class="hidden">
+    <section class="section container" id="about">
+      <div class="section-heading">
+        <p class="eyebrow">Why FleetFresh</p>
+        <h2>Built for working e-hailing vehicles</h2>
+        <p class="muted section-lead">We make professional deep-cleaning simple, trackable, and easy to schedule for drivers and fleet partners.</p>
+      </div>
+      <div class="info-grid">
+        <article class="card info-card">
+          <div class="info-icon">P</div>
+          <h3>Our Purpose</h3>
+          <p>To make reliable interior deep-cleaning easy to schedule and verify for working e-hailing vehicles, while giving drivers and fleet partners a clear service record they can trust.</p>
+        </article>
+        <article class="card info-card">
+          <div class="info-icon">M</div>
+          <h3>Our Mission</h3>
+          <p>To deliver consistent, high-quality deep cleans that keep e-hailing vehicles comfortable, hygienic, and passenger-ready — supported by a simple system that tracks every wash and due date.</p>
+        </article>
+        <article class="card info-card">
+          <div class="info-icon">V</div>
+          <h3>Our Vision</h3>
+          <p>To become the trusted deep-cleaning partner for e-hailing drivers and fleets, setting the standard for clean, safe, and well-maintained ride experiences across every trip.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section section-soft" id="how">
+      <div class="container">
+        <div class="section-heading">
+          <p class="eyebrow">How to register</p>
+          <h2>Book your deep wash in 4 easy steps</h2>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card card">
+            <div class="step-num">1</div>
+            <h3>Submit your details</h3>
+            <p class="muted">Fill in the booking form with your name, contact details, vehicle registration, and preferred wash date.</p>
+          </div>
+          <div class="step-card card">
+            <div class="step-num">2</div>
+            <h3>Admin reviews request</h3>
+            <p class="muted">Our admin team receives your request, checks availability, and selects a suitable confirmed date for your service.</p>
+          </div>
+          <div class="step-card card">
+            <div class="step-num">3</div>
+            <h3>Get confirmation</h3>
+            <p class="muted">Your booking status is updated with the confirmed date. You can check your booking anytime using your reference and registration.</p>
+          </div>
+          <div class="step-card card">
+            <div class="step-num">4</div>
+            <h3>Deep wash & record</h3>
+            <p class="muted">Bring your vehicle on the confirmed date. After the R400 deep wash, we log the service and set your next 6-month due date.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="book">
+      <div class="booking-layout">
+        <div class="card booking-card">
+          <p class="eyebrow">Driver registration & booking</p>
+          <h2>Book a Deep Wash</h2>
+          <p class="muted">Register your vehicle and request a deep wash appointment. Admin will confirm a suitable date.</p>
+          <form id="publicBookingForm" class="form-grid two">
+            <label>Full name * <input name="driver_name" required placeholder="Your name and surname"></label>
+            <label>Contact number * <input name="driver_contact" required placeholder="e.g. 071 234 5678"></label>
+            <label>Email (optional) <input name="driver_email" type="email" placeholder="you@example.com"></label>
+            <label>Vehicle registration * <input name="registration" required placeholder="e.g. CA 123-456"></label>
+            <label>Vehicle make/model <input name="make_model" placeholder="e.g. Toyota Corolla"></label>
+            <label>E-hailing partner/fleet (optional) <input name="partner_name" placeholder="e.g. Uber / Bolt / Fleet name"></label>
+            <label>Preferred date <input name="preferred_date" type="date"></label>
+            <label>Service type
+              <select name="service_type">
+                <option>Deep wash (interior-focused)</option>
+                <option>Deep wash + basic exterior</option>
+              </select>
+            </label>
+            <label style="grid-column:1/-1">Notes (optional) <textarea name="notes" placeholder="Any extra details, preferred time, or special cleaning notes"></textarea></label>
+            <div class="form-actions" style="grid-column:1/-1">
+              <button type="submit" class="btn btn-primary">Submit Booking Request</button>
+              <span id="bookingFormMsg" class="msg"></span>
+            </div>
+          </form>
+        </div>
+
+        <div class="card booking-side" id="check-booking">
+          <p class="eyebrow">Track your request</p>
+          <h3>Check booking status</h3>
+          <p class="muted">Enter your booking reference and vehicle registration.</p>
+          <form id="checkBookingForm" class="form-grid">
+            <label>Booking reference <input name="ref" required placeholder="e.g. FF-20261215-AB12"></label>
+            <label>Vehicle registration <input name="registration" required placeholder="e.g. CA 123-456"></label>
+            <div class="form-actions">
+              <button type="submit" class="btn">Check Status</button>
+            </div>
+            <div id="checkBookingMsg" class="msg"></div>
+          </form>
+          <div id="bookingStatusResult" class="booking-result hidden"></div>
+
+          <div class="contact-note">
+            <h4>Service details</h4>
+            <ul class="clean-list">
+              <li><strong>Price:</strong> R400 per deep wash</li>
+              <li><strong>Cycle:</strong> Every 6 months</li>
+              <li><strong>Service:</strong> Interior-focused deep clean</li>
+              <li><strong>Confirmation:</strong> Admin books a suitable date</li>
+              <li><strong>Address:</strong> 39 Mozart LN, Midrand Noordwyke</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="staff-login">
+      <div class="card login-card public-login-card">
+        <p class="eyebrow">FleetFresh team</p>
+        <h2>Staff Login</h2>
+        <p class="muted">For admin and staff to manage vehicles, bookings, and wash records.</p>
+        <form id="loginForm" class="form-grid">
+          <label>Username <input name="username" autocomplete="username" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Sign in</button>
+          </div>
+          <div id="loginError" class="error"></div>
+        </form>
+        <p class="muted small-note">Default admin: <code>admin</code> / <code>fleetfresh123</code> (change via env vars).</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- APP (LOGGED IN) -->
+  <main class="container hidden" id="appView">
+    <section>
       <nav class="tabs">
         <button class="tab active" data-tab="dashboard">Dashboard</button>
+        <button class="tab" data-tab="bookings">Bookings</button>
         <button class="tab" data-tab="vehicles">Vehicles</button>
         <button class="tab" data-tab="partners">Partners</button>
         <button class="tab" data-tab="notifications">Reminders</button>
         <button class="tab admin-only" data-tab="users">Users</button>
       </nav>
 
-      <!-- DASHBOARD -->
       <div id="tab-dashboard" class="tab-panel">
         <div class="panel-header">
           <div>
@@ -71,9 +225,9 @@
             <p class="muted">qualifying washes logged this calendar month.</p>
           </div>
           <div class="card">
-            <h3>Partners</h3>
-            <p class="big-num" id="statPartners">-</p>
-            <p class="muted">active participating partners/fleet operators.</p>
+            <h3>Pending bookings</h3>
+            <p class="big-num" id="statPendingBookings">-</p>
+            <p class="muted">driver booking requests waiting for admin confirmation.</p>
           </div>
         </div>
         <div class="card">
@@ -90,7 +244,37 @@
         </div>
       </div>
 
-      <!-- VEHICLES -->
+      <div id="tab-bookings" class="tab-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Booking requests</h2>
+            <p class="muted">Driver-submitted registrations and deep-wash booking requests. Confirm a suitable date or update status.</p>
+          </div>
+          <button id="refreshBookingsBtn" class="btn">Refresh</button>
+        </div>
+        <div class="filters card">
+          <label>Search <input id="bSearch" placeholder="Ref, registration, driver, contact"></label>
+          <label>Status
+            <select id="bStatus">
+              <option value="">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </label>
+          <div class="filter-actions"><button id="bFilterBtn" class="btn">Apply</button></div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Ref</th><th>Driver</th><th>Vehicle</th><th>Preferred date</th><th>Confirmed date</th><th>Status</th><th></th></tr></thead>
+              <tbody id="bookingsBody"><tr><td colspan="7" class="muted">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <div id="tab-vehicles" class="tab-panel hidden">
         <div class="panel-header">
           <div>
@@ -135,7 +319,6 @@
         </div>
       </div>
 
-      <!-- PARTNERS -->
       <div id="tab-partners" class="tab-panel hidden">
         <div class="panel-header">
           <div>
@@ -154,7 +337,6 @@
         </div>
       </div>
 
-      <!-- NOTIFICATIONS -->
       <div id="tab-notifications" class="tab-panel hidden">
         <div class="panel-header">
           <div>
@@ -173,7 +355,6 @@
         </div>
       </div>
 
-      <!-- USERS -->
       <div id="tab-users" class="tab-panel hidden">
         <div class="panel-header">
           <div>
@@ -212,7 +393,6 @@
     </section>
   </main>
 
-  <!-- MODAL -->
   <div id="modal" class="modal hidden" aria-hidden="true">
     <div class="modal-backdrop" id="modalBackdrop"></div>
     <div class="modal-card" role="dialog" aria-modal="true">
@@ -225,7 +405,8 @@
   </div>
 
   <footer class="footer">
-    <span>FleetFresh Register</span>
+    <span>FleetFresh</span>
+    <span class="muted">39 Mozart LN, Midrand Noordwyke</span>
   </footer>
 
   <script src="/app.js"></script>
