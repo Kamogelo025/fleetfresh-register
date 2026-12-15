@@ -403,10 +403,13 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 /* Contact page */
 .brand-link { text-decoration: none; color: inherit; }
 .active-link { color: #2f7ea6 !important; background: #eef8fc; }
-.page-hero { padding: 24px 0 0; }
-.page-hero h1 { font-size: clamp(2rem, 4vw, 3rem); margin-bottom: 8px; color: #1f4354; }
-.page-hero .hero-lead { margin-bottom: 0; }
-.page-hero + .section.container { padding-top: 16px; padding-bottom: 24px; }
+.page-hero { padding: 14px 0 0; }
+.page-hero .eyebrow { margin-bottom: 8px; }
+.page-hero h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); margin-bottom: 6px; color: #1f4354; }
+.page-hero .hero-lead { margin-bottom: 0; max-width: 680px; }
+.page-hero + .section.container { padding-top: 10px; padding-bottom: 18px; }
+.page-hero + .section.container .booking-layout { gap: 14px; }
+.page-hero + .section.container .card { padding: 20px; }
 .contact-detail-list { display: grid; gap: 18px; margin: 20px 0; }
 .contact-detail { display: flex; gap: 14px; align-items: flex-start; }
 .contact-detail-icon {
