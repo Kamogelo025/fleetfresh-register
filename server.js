@@ -5,7 +5,7 @@ const { URL } = require("url");
 const {
   db, nowIso, audit, normalizeReg, getVehicleWithStatus, listVehicles,
   dashboardSummary, getLastWash, createSession, getSession, deleteSession,
-  verifyPassword, hashPassword
+  verifyPassword, hashPassword, makeBookingRef, findOrCreateVehicleForBooking
 } = require("./lib/db");
 
 const PORT = Number(process.env.PORT || 3000);
@@ -59,7 +59,6 @@ function requireAuth(req, res, roles = null) {
 
 function serveStatic(req, res, pathname) {
   let filePath = pathname === "/" ? "/index.html" : pathname;
-  // prevent traversal
   const safe = path.normalize(filePath).replace(/^([.][.][/\\])+/, "");
   const full = path.join(PUBLIC_DIR, safe);
   if (!full.startsWith(PUBLIC_DIR)) return notFound(res);
@@ -91,7 +90,6 @@ function buildNotice(vehicle, kind) {
 }
 
 function maybeCreateReminder(vehicle, actor) {
-  // create draft notifications for due soon / due / overdue (idempotent per day/kind/vehicle)
   if (!vehicle.active) return;
   const kindMap = { "Due soon": "due_soon", "Due": "due", "Overdue": "overdue" };
   const kind = kindMap[vehicle.status];
@@ -100,12 +98,10 @@ function maybeCreateReminder(vehicle, actor) {
   const existing = db.prepare("SELECT id FROM notifications WHERE vehicle_id=? AND kind=? AND substr(created_at,1,10)=?").get(vehicle.id, kind, today);
   if (existing) return;
   const msg = buildNotice(vehicle, kind);
-  // driver notice
   if (vehicle.driver_contact) {
     db.prepare("INSERT INTO notifications (vehicle_id, kind, channel, recipient, message, status, created_at, created_by) VALUES (?,?,?,?,?,?,?,?)")
       .run(vehicle.id, kind, "driver", vehicle.driver_contact, msg, "drafted", nowIso(), actor || "system");
   }
-  // partner notice (only if consented and partner exists)
   if (vehicle.partner_id && vehicle.consent_partner_notify) {
     const recip = vehicle.partner_email || vehicle.partner_phone || vehicle.partner_name;
     const pmsg = buildNotice(vehicle, kind);
@@ -120,6 +116,32 @@ const server = http.createServer(async (req, res) => {
   const method = req.method;
 
   try {
+    // --- public booking endpoints ---
+    if (method === "POST" && pathname === "/api/public/bookings") {
+      const b = await readBody(req);
+      const driver_name = String(b.driver_name || "").trim();
+      const driver_contact = String(b.driver_contact || "").trim();
+      const registration = normalizeReg(b.registration);
+      if (!driver_name || !driver_contact || !registration) return badRequest(res, "driver_name, driver_contact, and registration are required");
+      const ref = makeBookingRef();
+      const info = db.prepare(`INSERT INTO bookings (ref, driver_name, driver_contact, driver_email, registration, make_model, partner_name, preferred_date, confirmed_date, service_type, status, notes, admin_notes, vehicle_id, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+          ref, driver_name, driver_contact, String(b.driver_email||"").trim() || null, registration, String(b.make_model||"").trim() || null,
+          String(b.partner_name||"").trim() || null, String(b.preferred_date||"").slice(0,10) || null, null,
+          String(b.service_type||"Deep wash (interior-focused)"), "pending", String(b.notes||"").trim() || null, null, null, nowIso(), nowIso()
+        );
+      audit("public", "create", "booking", info.lastInsertRowid, `${ref} ${registration}`);
+      return json(res, 201, { ok: true, ref, id: Number(info.lastInsertRowid) });
+    }
+    if (method === "GET" && pathname === "/api/public/bookings") {
+      const ref = String(url.searchParams.get("ref") || "").trim().toUpperCase();
+      const reg = normalizeReg(url.searchParams.get("registration") || "");
+      if (!ref || !reg) return badRequest(res, "ref and registration are required");
+      const row = db.prepare("SELECT ref, driver_name, registration, preferred_date, confirmed_date, service_type, status, notes, admin_notes, created_at, updated_at FROM bookings WHERE UPPER(ref)=? AND registration=?").get(ref, reg);
+      if (!row) return notFound(res);
+      return json(res, 200, row);
+    }
+
     // --- auth ---
     if (method === "POST" && pathname === "/api/login") {
       const body = await readBody(req);
@@ -151,6 +173,50 @@ const server = http.createServer(async (req, res) => {
     if (method === "GET" && pathname === "/api/dashboard") {
       const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
       return json(res, 200, dashboardSummary());
+    }
+
+    // --- bookings (admin/staff) ---
+    if (method === "GET" && pathname === "/api/bookings") {
+      const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+      const status = String(url.searchParams.get("status") || "").trim();
+      const q = String(url.searchParams.get("q") || "").trim();
+      const conds = []; const args = {};
+      if (status) { conds.push("status=@status"); args.status = status; }
+      if (q) { conds.push("(ref LIKE @q OR registration LIKE @q OR driver_name LIKE @q OR driver_contact LIKE @q)"); args.q = `%${q}%`; }
+      const where = conds.length ? "WHERE " + conds.join(" AND ") : "";
+      const rows = db.prepare(`SELECT * FROM bookings ${where} ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END, created_at DESC LIMIT 300`).all(args);
+      return json(res, 200, rows);
+    }
+
+    const bookingMatch = pathname.match(/^\/api\/bookings\/(\d+)$/);
+    if (bookingMatch) {
+      const id = Number(bookingMatch[1]);
+      if (method === "GET") {
+        const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+        const row = db.prepare("SELECT * FROM bookings WHERE id=?").get(id);
+        if (!row) return notFound(res);
+        return json(res, 200, row);
+      }
+      if (method === "PUT") {
+        const auth = requireAuth(req, res, ["admin", "staff"]); if (!auth) return;
+        const b = await readBody(req);
+        const row = db.prepare("SELECT * FROM bookings WHERE id=?").get(id);
+        if (!row) return notFound(res);
+        const status = String(b.status || row.status);
+        if (!['pending','confirmed','completed','cancelled'].includes(status)) return badRequest(res, "Invalid status");
+        const confirmed_date = b.confirmed_date ? String(b.confirmed_date).slice(0,10) : (row.confirmed_date || null);
+        const admin_notes = b.admin_notes !== undefined ? String(b.admin_notes||"").trim() : row.admin_notes;
+        let vehicle_id = row.vehicle_id;
+        // on confirm/completed, ensure vehicle exists in register
+        if ((status === 'confirmed' || status === 'completed') && !vehicle_id) {
+          vehicle_id = findOrCreateVehicleForBooking(row);
+        }
+        db.prepare("UPDATE bookings SET status=?, confirmed_date=?, admin_notes=?, vehicle_id=?, updated_at=? WHERE id=?")
+          .run(status, confirmed_date, admin_notes || null, vehicle_id || null, nowIso(), id);
+        audit(auth.username, "update", "booking", id, `${row.ref} -> ${status}${confirmed_date ? ' '+confirmed_date : ''}`);
+        const updated = db.prepare("SELECT * FROM bookings WHERE id=?").get(id);
+        return json(res, 200, updated);
+      }
     }
 
     // --- partners ---
@@ -199,7 +265,6 @@ const server = http.createServer(async (req, res) => {
         graceDays: url.searchParams.get("graceDays") || 0,
       };
       const rows = listVehicles(filters);
-      // generate reminder drafts for visible due vehicles (side-effect, lightweight)
       for (const v of rows) { if (["Due soon","Due","Overdue"].includes(v.status)) maybeCreateReminder(v, auth.username); }
       return json(res, 200, rows);
     }

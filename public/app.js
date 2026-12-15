@@ -8,15 +8,12 @@
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
   }
-  function fmtDate(d) { return d ? d : "-"; }
+  function fmtDate(d) { return d ? String(d).slice(0,10) : "-"; }
   function badge(status) {
     const map = {
-      "Washed": "badge-washed",
-      "Due soon": "badge-due-soon",
-      "Due": "badge-due",
-      "Overdue": "badge-overdue",
-      "Needs baseline wash": "badge-baseline",
-      "Paused / inactive": "badge-paused"
+      "Washed": "badge-washed", "Due soon": "badge-due-soon", "Due": "badge-due", "Overdue": "badge-overdue",
+      "Needs baseline wash": "badge-baseline", "Paused / inactive": "badge-paused",
+      "pending": "badge-due-soon", "confirmed": "badge-washed", "completed": "badge-baseline", "cancelled": "badge-paused"
     };
     return `<span class="badge ${map[status] || "badge-paused"}">${esc(status)}</span>`;
   }
@@ -28,10 +25,11 @@
     if (!res.ok) throw new Error((data && data.error) || res.statusText || "Request failed");
     return data;
   }
-  function show(el, yes) { el.classList.toggle("hidden", !yes); }
-  function setMsg(el, text, ok) { el.textContent = text || ""; el.className = "msg " + (ok ? "ok" : (text ? "err" : "")); }
+  function show(el, yes) { if (el) el.classList.toggle("hidden", !yes); }
+  function setMsg(el, text, ok) { if (!el) return; el.textContent = text || ""; el.className = "msg " + (ok ? "ok" : (text ? "err" : "")); }
 
   function canAdmin() { return me && me.role === "admin"; }
+  function canManageBookings() { return me && (me.role === "admin" || me.role === "staff"); }
   function canWriteWash() { return me && (me.role === "admin" || me.role === "staff"); }
 
   function applyRoleUI() {
@@ -41,27 +39,35 @@
       if (isTab && !canAdmin() && el.classList.contains("active")) switchTab("dashboard");
     });
     $("#userBadge").textContent = me ? `${me.username} (${me.role})` : "";
+    show($("#userBadge"), !!me);
     show($("#logoutBtn"), !!me);
+    show($("#publicNav"), !me);
   }
 
   function switchTab(name) {
     $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
     $$(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== `tab-${name}`));
     if (name === "dashboard") loadDashboard();
+    if (name === "bookings") loadBookings();
     if (name === "vehicles") { loadPartners().then(loadVehicles); }
     if (name === "partners") loadPartnersTable();
     if (name === "notifications") loadNotifications();
     if (name === "users") loadUsers();
   }
 
+  function showApp(yes) {
+    show($("#landingView"), !yes);
+    show($("#appView"), yes);
+    if (yes) window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   // --- auth ---
   async function checkAuth() {
     const data = await api("/api/me");
     me = data.user;
-    show($("#loginView"), !me);
-    show($("#appView"), !!me);
     applyRoleUI();
-    if (me) switchTab("dashboard");
+    if (me) { showApp(true); switchTab("dashboard"); }
+    else { showApp(false); }
   }
 
   $("#loginForm").addEventListener("submit", async (e) => {
@@ -72,19 +78,61 @@
       const data = await api("/api/login", { method: "POST", body: JSON.stringify({ username: fd.get("username"), password: fd.get("password") }) });
       me = data.user;
       e.target.reset();
-      show($("#loginView"), false);
-      show($("#appView"), true);
       applyRoleUI();
+      showApp(true);
       switchTab("dashboard");
     } catch (err) { $("#loginError").textContent = err.message; }
   });
   $("#logoutBtn").addEventListener("click", async () => {
     await api("/api/logout", { method: "POST", body: "{}" }).catch(() => {});
-    me = null; show($("#appView"), false); show($("#loginView"), true); applyRoleUI();
+    me = null; applyRoleUI(); showApp(false);
   });
 
-  // --- tabs ---
+  $("#staffLoginBtn").addEventListener("click", () => { $("#staff-login").scrollIntoView({ behavior: "smooth" }); $("#loginForm input[name=username]").focus(); });
+  $("#brandHome").addEventListener("click", () => { if (!me) window.scrollTo({ top: 0, behavior: "smooth" }); });
+  $("#brandHome").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#brandHome").click(); });
+
   $$(".tab").forEach(t => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+
+  // --- public booking ---
+  $("#publicBookingForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    const msg = $("#bookingFormMsg");
+    setMsg(msg, "Submitting...", true);
+    try {
+      const r = await api("/api/public/bookings", { method: "POST", body: JSON.stringify(body) });
+      e.target.reset();
+      setMsg(msg, `Booking submitted! Your reference is ${r.ref}. Save it to check your status.`, true);
+    } catch (err) { setMsg(msg, err.message, false); }
+  });
+
+  $("#checkBookingForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const ref = String(fd.get("ref") || "").trim();
+    const registration = String(fd.get("registration") || "").trim();
+    const msg = $("#checkBookingMsg");
+    const box = $("#bookingStatusResult");
+    setMsg(msg, "Checking...", true);
+    box.classList.add("hidden");
+    try {
+      const b = await api(`/api/public/bookings?ref=${encodeURIComponent(ref)}&registration=${encodeURIComponent(registration)}`);
+      setMsg(msg, "", true);
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div class="result-head"><strong>${esc(b.ref)}</strong> ${badge(b.status)}</div>
+        <div class="detail-grid">
+          <div class="detail-item"><div class="k">Driver</div><div class="v">${esc(b.driver_name)}</div></div>
+          <div class="detail-item"><div class="k">Vehicle</div><div class="v mono">${esc(b.registration)}</div></div>
+          <div class="detail-item"><div class="k">Preferred date</div><div class="v">${fmtDate(b.preferred_date)}</div></div>
+          <div class="detail-item"><div class="k">Confirmed date</div><div class="v">${fmtDate(b.confirmed_date)}</div></div>
+        </div>
+        ${b.admin_notes ? `<div class="inline-note"><strong>Message:</strong> ${esc(b.admin_notes)}</div>` : `<p class="muted small-note">If pending, admin will confirm a suitable date soon.</p>`}
+      `;
+    } catch (err) { setMsg(msg, err.message, false); }
+  });
 
   // --- dashboard ---
   async function loadDashboard() {
@@ -97,7 +145,7 @@
       $("#statOverdue").textContent = d.counts["Overdue"] || 0;
       $("#statBaseline").textContent = d.counts["Needs baseline wash"] || 0;
       $("#statMonthWashes").textContent = d.washesThisMonth;
-      $("#statPartners").textContent = d.totalPartners;
+      $("#statPendingBookings").textContent = d.pendingBookings || 0;
       const rows = await api("/api/vehicles?active=1");
       const attention = rows.filter(v => ["Needs baseline wash","Due soon","Due","Overdue"].includes(v.status));
       $("#attentionBody").innerHTML = attention.length ? attention.map(v => `
@@ -114,6 +162,85 @@
   }
   $("#refreshDashBtn").addEventListener("click", loadDashboard);
 
+  // --- bookings admin ---
+  async function loadBookings() {
+    try {
+      const params = new URLSearchParams();
+      const q = $("#bSearch").value.trim();
+      const status = $("#bStatus").value;
+      if (q) params.set("q", q);
+      if (status) params.set("status", status);
+      const rows = await api(`/api/bookings?${params.toString()}`);
+      $("#bookingsBody").innerHTML = rows.length ? rows.map(b => `
+        <tr>
+          <td class="mono">${esc(b.ref)}</td>
+          <td>${esc(b.driver_name)}<div class="muted" style="font-size:.78rem">${esc(b.driver_contact||"")}</div></td>
+          <td class="mono">${esc(b.registration)}<div class="muted" style="font-size:.78rem">${esc(b.make_model||"")}</div></td>
+          <td>${fmtDate(b.preferred_date)}</td>
+          <td>${fmtDate(b.confirmed_date)}</td>
+          <td>${badge(b.status)}</td>
+          <td class="actions">
+            <button class="btn small" data-booking="${b.id}">Open</button>
+          </td>
+        </tr>`).join("") : `<tr><td colspan="7" class="empty">No booking requests found.</td></tr>`;
+      $("#bookingsBody").querySelectorAll("[data-booking]").forEach(btn => btn.addEventListener("click", () => openBooking(Number(btn.dataset.booking))));
+    } catch (e) { $("#bookingsBody").innerHTML = `<tr><td colspan="7" class="error">${esc(e.message)}</td></tr>`; }
+  }
+  $("#refreshBookingsBtn").addEventListener("click", loadBookings);
+  $("#bFilterBtn").addEventListener("click", loadBookings);
+  $("#bSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") loadBookings(); });
+
+  async function openBooking(id) {
+    try {
+      const b = await api(`/api/bookings/${id}`);
+      openModal(`Booking ${b.ref}`, `
+        <div class="detail-grid">
+          <div class="detail-item"><div class="k">Status</div><div class="v">${badge(b.status)}</div></div>
+          <div class="detail-item"><div class="k">Reference</div><div class="v mono">${esc(b.ref)}</div></div>
+          <div class="detail-item"><div class="k">Driver</div><div class="v">${esc(b.driver_name)}</div></div>
+          <div class="detail-item"><div class="k">Contact</div><div class="v">${esc(b.driver_contact || "-")}</div></div>
+          <div class="detail-item"><div class="k">Email</div><div class="v">${esc(b.driver_email || "-")}</div></div>
+          <div class="detail-item"><div class="k">Registration</div><div class="v mono">${esc(b.registration)}</div></div>
+          <div class="detail-item"><div class="k">Vehicle</div><div class="v">${esc(b.make_model || "-")}</div></div>
+          <div class="detail-item"><div class="k">Partner</div><div class="v">${esc(b.partner_name || "-")}</div></div>
+          <div class="detail-item"><div class="k">Preferred date</div><div class="v">${fmtDate(b.preferred_date)}</div></div>
+          <div class="detail-item"><div class="k">Confirmed date</div><div class="v">${fmtDate(b.confirmed_date)}</div></div>
+          <div class="detail-item"><div class="k">Service</div><div class="v">${esc(b.service_type || "-")}</div></div>
+          <div class="detail-item"><div class="k">Submitted</div><div class="v">${fmtDate(b.created_at)}</div></div>
+        </div>
+        ${b.notes ? `<div class="inline-note"><strong>Driver notes:</strong> ${esc(b.notes)}</div>` : ""}
+        ${canManageBookings() ? `
+        <form id="bookingManageForm" class="form-grid two" style="margin-top:18px">
+          <label>Booking status
+            <select name="status">
+              ${['pending','confirmed','completed','cancelled'].map(s => `<option value="${s}" ${b.status===s?'selected':''}>${s}</option>`).join('')}
+            </select>
+          </label>
+          <label>Confirmed date <input name="confirmed_date" type="date" value="${esc((b.confirmed_date||'').slice(0,10))}"></label>
+          <label style="grid-column:1/-1">Admin message / note <textarea name="admin_notes" placeholder="Message to driver or internal note">${esc(b.admin_notes||'')}</textarea></label>
+          <div class="form-actions" style="grid-column:1/-1">
+            <button type="submit" class="btn btn-primary">Save Booking</button>
+            <span id="bookingManageMsg" class="msg"></span>
+          </div>
+        </form>
+        <p class="muted small-note">Confirming a booking will create/link the vehicle in the register if needed. Mark as completed after the wash is logged.</p>
+        ` : `<div class="inline-note">You have read-only access.</div>`}
+      `);
+      const form = $("#bookingManageForm");
+      if (form) form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const body = Object.fromEntries(fd.entries());
+        try {
+          await api(`/api/bookings/${id}`, { method:"PUT", body: JSON.stringify(body) });
+          setMsg($("#bookingManageMsg"), "Booking updated.", true);
+          await loadBookings();
+          await loadDashboard();
+          setTimeout(closeModal, 350);
+        } catch (err) { setMsg($("#bookingManageMsg"), err.message, false); }
+      });
+    } catch (e) { openModal("Error", `<p class="error">${esc(e.message)}</p>`); }
+  }
   // --- partners ---
   async function loadPartners() {
     partnersCache = await api("/api/partners");
@@ -180,6 +307,7 @@
     });
   }
   $("#newPartnerBtn").addEventListener("click", () => openPartnerForm(null));
+
   // --- vehicles ---
   async function loadVehicles() {
     const params = new URLSearchParams();
@@ -228,7 +356,6 @@
 
   function openVehicleForm(id) {
     const v = id ? vehiclesCache.find(x => x.id === id) : null;
-    // if not in cache, fetch
     const render = (veh) => {
       const p = veh || {};
       openModal(id ? "Edit vehicle" : "Add vehicle", `
@@ -339,6 +466,7 @@
       const ev = $("#modalEditVehicle"); if (ev) ev.addEventListener("click", async () => { closeModal(); await loadPartners(); const fresh = await api(`/api/vehicles/${id}`); vehiclesCache = [fresh]; openVehicleForm(id); });
     } catch (e) { openModal("Error", `<p class="error">${esc(e.message)}</p>`); }
   }
+
   function openWashForm(vehicleId) {
     const v = vehiclesCache.find(x => x.id === vehicleId);
     const reg = v ? v.registration : `#${vehicleId}`;
@@ -438,9 +566,9 @@
   $("#modalBackdrop").addEventListener("click", closeModal);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
-  // expose for inline use
-  window._openVehicle = openVehicle;
-
   // boot
-  checkAuth().catch(e => { $("#loginError").textContent = "Failed to load: " + e.message; show($("#loginView"), true); });
+  checkAuth().catch(e => {
+    console.error(e);
+    show($("#landingView"), true);
+  });
 })();
