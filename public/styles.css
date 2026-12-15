@@ -354,3 +354,34 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 /* modal content spacing */
 #modalBody .table-wrap { margin-top: 8px; }
 #modalBody h4:first-child { margin-top: 8px; }
+/* premium finishing touches */
+.topbar {
+  background: linear-gradient(180deg, rgba(28,32,40,0.94) 0%, rgba(12,14,18,0.94) 100%);
+}
+.brand-name {
+  background: linear-gradient(180deg, #ffffff 0%, #aeb6c1 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.card { backdrop-filter: blur(0px); }
+.card:hover { border-color: #3a4350; }
+.stat { min-height: 112px; display: flex; flex-direction: column; justify-content: center; }
+.btn-primary { letter-spacing: 0.2px; }
+.tab.active { background: linear-gradient(180deg, #232933 0%, #1a1f27 100%); }
+.filters.card { border-color: #313844; }
+.login-card {
+  position: relative;
+  overflow: hidden;
+}
+.login-card::before {
+  content: "";
+  position: absolute;
+  top: -120px; right: -120px;
+  width: 260px; height: 260px;
+  background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 70%);
+  pointer-events: none;
+}
+.login-card h1 { font-size: 2rem; margin-bottom: 4px; }
+.footer span:last-child { text-align: right; }
+#attentionTable td:first-child, #vehiclesBody td:first-child { font-weight: 500; color: #f0f2f5; }
