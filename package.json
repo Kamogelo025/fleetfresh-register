@@ -1,0 +1,14 @@
+﻿{
+  "name": "fleetfresh-register",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FleetFresh - e-hailing vehicle deep-cleaning register and wash-cycle tracker",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

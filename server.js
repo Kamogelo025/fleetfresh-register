@@ -1,0 +1,353 @@
+﻿const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { URL } = require("url");
+const {
+  db, nowIso, audit, normalizeReg, getVehicleWithStatus, listVehicles,
+  dashboardSummary, getLastWash, createSession, getSession, deleteSession,
+  verifyPassword, hashPassword
+} = require("./lib/db");
+
+const PORT = Number(process.env.PORT || 3000);
+const PUBLIC_DIR = path.join(__dirname, "public");
+
+function json(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Content-Length": Buffer.byteLength(body) });
+  res.end(body);
+}
+function notFound(res) { json(res, 404, { error: "Not found" }); }
+function badRequest(res, msg) { json(res, 400, { error: msg }); }
+function unauthorized(res) { json(res, 401, { error: "Unauthorized" }); }
+function forbidden(res) { json(res, 403, { error: "Forbidden" }); }
+
+function parseCookies(req) {
+  const header = req.headers.cookie || "";
+  const out = {};
+  header.split(";").forEach(p => {
+    const i = p.indexOf("=");
+    if (i > -1) out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
+  });
+  return out;
+}
+
+async function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", chunk => { data += chunk; if (data.length > 1e6) { reject(new Error("Body too large")); req.destroy(); } });
+    req.on("end", () => {
+      if (!data) return resolve({});
+      try { resolve(JSON.parse(data)); } catch (e) { reject(new Error("Invalid JSON")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+function getAuth(req) {
+  const cookies = parseCookies(req);
+  const token = cookies.ff_session;
+  const session = getSession(token);
+  return { session, token };
+}
+
+function requireAuth(req, res, roles = null) {
+  const { session } = getAuth(req);
+  if (!session) { unauthorized(res); return null; }
+  if (roles && !roles.includes(session.role)) { forbidden(res); return null; }
+  return session;
+}
+
+function serveStatic(req, res, pathname) {
+  let filePath = pathname === "/" ? "/index.html" : pathname;
+  // prevent traversal
+  const safe = path.normalize(filePath).replace(/^([.][.][/\\])+/, "");
+  const full = path.join(PUBLIC_DIR, safe);
+  if (!full.startsWith(PUBLIC_DIR)) return notFound(res);
+  fs.readFile(full, (err, data) => {
+    if (err) return notFound(res);
+    const ext = path.extname(full).toLowerCase();
+    const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+    res.writeHead(200, { "Content-Type": types[ext] || "application/octet-stream" });
+    res.end(data);
+  });
+}
+
+function csvEscape(v) {
+  const s = v == null ? "" : String(v);
+  if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+function buildNotice(vehicle, kind) {
+  const reg = vehicle.registration;
+  const partner = vehicle.partner_name || "(no partner)";
+  const last = vehicle.lastWashDate || "none";
+  const due = vehicle.nextDueDate || "n/a";
+  if (kind === "due_soon") {
+    return `FleetFresh reminder: vehicle ${reg} last had a deep wash on ${last}. Its next six-month wash is due on ${due}. Book at your FleetFresh contact.`;
+  }
+  const label = kind === "overdue" ? "overdue" : "due";
+  return `FleetFresh status update: vehicle ${reg}, registered with ${partner}, is ${label} for its six-month deep wash. Last recorded wash: ${last}. Please ask the driver to book or update us if the vehicle has left your fleet.`;
+}
+
+function maybeCreateReminder(vehicle, actor) {
+  // create draft notifications for due soon / due / overdue (idempotent per day/kind/vehicle)
+  if (!vehicle.active) return;
+  const kindMap = { "Due soon": "due_soon", "Due": "due", "Overdue": "overdue" };
+  const kind = kindMap[vehicle.status];
+  if (!kind) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const existing = db.prepare("SELECT id FROM notifications WHERE vehicle_id=? AND kind=? AND substr(created_at,1,10)=?").get(vehicle.id, kind, today);
+  if (existing) return;
+  const msg = buildNotice(vehicle, kind);
+  // driver notice
+  if (vehicle.driver_contact) {
+    db.prepare("INSERT INTO notifications (vehicle_id, kind, channel, recipient, message, status, created_at, created_by) VALUES (?,?,?,?,?,?,?,?)")
+      .run(vehicle.id, kind, "driver", vehicle.driver_contact, msg, "drafted", nowIso(), actor || "system");
+  }
+  // partner notice (only if consented and partner exists)
+  if (vehicle.partner_id && vehicle.consent_partner_notify) {
+    const recip = vehicle.partner_email || vehicle.partner_phone || vehicle.partner_name;
+    const pmsg = buildNotice(vehicle, kind);
+    db.prepare("INSERT INTO notifications (vehicle_id, kind, channel, recipient, message, status, created_at, created_by) VALUES (?,?,?,?,?,?,?,?)")
+      .run(vehicle.id, kind, "partner", recip, pmsg, "drafted", nowIso(), actor || "system");
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const pathname = url.pathname;
+  const method = req.method;
+
+  try {
+    // --- auth ---
+    if (method === "POST" && pathname === "/api/login") {
+      const body = await readBody(req);
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      const user = db.prepare("SELECT * FROM users WHERE username=?").get(username);
+      if (!user || !verifyPassword(password, user.pass_hash)) return json(res, 401, { error: "Invalid username or password" });
+      const { token, expires } = createSession(user.username, user.role);
+      audit(user.username, "login", "user", user.id, null);
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Set-Cookie": `ff_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${12 * 60 * 60}`
+      });
+      return res.end(JSON.stringify({ ok: true, user: { username: user.username, role: user.role }, expires }));
+    }
+    if (method === "POST" && pathname === "/api/logout") {
+      const { session, token } = getAuth(req);
+      if (session) { audit(session.username, "logout", "user", null, null); deleteSession(token); }
+      res.writeHead(200, { "Content-Type": "application/json", "Set-Cookie": "ff_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax" });
+      return res.end(JSON.stringify({ ok: true }));
+    }
+    if (method === "GET" && pathname === "/api/me") {
+      const { session } = getAuth(req);
+      if (!session) return json(res, 200, { user: null });
+      return json(res, 200, { user: { username: session.username, role: session.role } });
+    }
+
+    // --- dashboard ---
+    if (method === "GET" && pathname === "/api/dashboard") {
+      const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+      return json(res, 200, dashboardSummary());
+    }
+
+    // --- partners ---
+    if (method === "GET" && pathname === "/api/partners") {
+      const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+      const rows = db.prepare("SELECT * FROM partners ORDER BY active DESC, name ASC").all();
+      return json(res, 200, rows);
+    }
+    if (method === "POST" && pathname === "/api/partners") {
+      const auth = requireAuth(req, res, ["admin"]); if (!auth) return;
+      const b = await readBody(req);
+      const name = String(b.name || "").trim();
+      if (!name) return badRequest(res, "Partner name is required");
+      try {
+        const info = db.prepare(`INSERT INTO partners (name, contact_name, contact_email, contact_phone, preferred_channel, agreement_note, active, created_at)
+          VALUES (?,?,?,?,?,?,?,?)`).run(name, b.contact_name||null, b.contact_email||null, b.contact_phone||null, b.preferred_channel||"email", b.agreement_note||null, b.active===0?0:1, nowIso());
+        audit(auth.username, "create", "partner", info.lastInsertRowid, name);
+        return json(res, 201, { id: Number(info.lastInsertRowid) });
+      } catch (e) {
+        if (String(e.message).includes("UNIQUE")) return badRequest(res, "Partner name already exists");
+        throw e;
+      }
+    }
+    if (method === "PUT" && pathname.startsWith("/api/partners/")) {
+      const auth = requireAuth(req, res, ["admin"]); if (!auth) return;
+      const id = Number(pathname.split("/").pop());
+      const b = await readBody(req);
+      const name = String(b.name || "").trim();
+      if (!name) return badRequest(res, "Partner name is required");
+      const r = db.prepare(`UPDATE partners SET name=?, contact_name=?, contact_email=?, contact_phone=?, preferred_channel=?, agreement_note=?, active=? WHERE id=?`)
+        .run(name, b.contact_name||null, b.contact_email||null, b.contact_phone||null, b.preferred_channel||"email", b.agreement_note||null, b.active?1:0, id);
+      if (r.changes === 0) return notFound(res);
+      audit(auth.username, "update", "partner", id, name);
+      return json(res, 200, { ok: true });
+    }
+
+    // --- vehicles ---
+    if (method === "GET" && pathname === "/api/vehicles") {
+      const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+      const filters = {
+        partner_id: url.searchParams.get("partner_id") || "",
+        status: url.searchParams.get("status") || "",
+        q: url.searchParams.get("q") || "",
+        active: url.searchParams.get("active") ?? "1",
+        advanceDays: url.searchParams.get("advanceDays") || 30,
+        graceDays: url.searchParams.get("graceDays") || 0,
+      };
+      const rows = listVehicles(filters);
+      // generate reminder drafts for visible due vehicles (side-effect, lightweight)
+      for (const v of rows) { if (["Due soon","Due","Overdue"].includes(v.status)) maybeCreateReminder(v, auth.username); }
+      return json(res, 200, rows);
+    }
+
+    if (method === "POST" && pathname === "/api/vehicles") {
+      const auth = requireAuth(req, res, ["admin"]); if (!auth) return;
+      const b = await readBody(req);
+      const reg = normalizeReg(b.registration);
+      if (!reg) return badRequest(res, "Registration number is required");
+      const partnerId = b.partner_id ? Number(b.partner_id) : null;
+      const consent = b.consent_partner_notify ? 1 : 0;
+      try {
+        const info = db.prepare(`INSERT INTO vehicles (registration, make_model, partner_id, driver_name, driver_contact, consent_partner_notify, consent_date, active, notes, created_at, updated_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(reg, b.make_model||null, partnerId, b.driver_name||null, b.driver_contact||null, consent, b.consent_date|| (consent? new Date().toISOString().slice(0,10): null), b.active===0?0:1, b.notes||null, nowIso(), nowIso());
+        audit(auth.username, "create", "vehicle", info.lastInsertRowid, reg);
+        return json(res, 201, { id: Number(info.lastInsertRowid) });
+      } catch (e) {
+        if (String(e.message).includes("UNIQUE")) return badRequest(res, "An active vehicle with this registration already exists");
+        throw e;
+      }
+    }
+
+    const vehicleMatch = pathname.match(/^\/api\/vehicles\/(\d+)$/);
+    if (vehicleMatch) {
+      const id = Number(vehicleMatch[1]);
+      if (method === "GET") {
+        const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+        const v = getVehicleWithStatus(id);
+        if (!v) return notFound(res);
+        const washes = db.prepare("SELECT * FROM washes WHERE vehicle_id=? ORDER BY service_date DESC, id DESC").all(id);
+        const notifs = db.prepare("SELECT * FROM notifications WHERE vehicle_id=? ORDER BY created_at DESC LIMIT 20").all(id);
+        return json(res, 200, { ...v, washes, notifications: notifs });
+      }
+      if (method === "PUT") {
+        const auth = requireAuth(req, res, ["admin"]); if (!auth) return;
+        const b = await readBody(req);
+        const reg = normalizeReg(b.registration);
+        if (!reg) return badRequest(res, "Registration number is required");
+        try {
+          const r = db.prepare(`UPDATE vehicles SET registration=?, make_model=?, partner_id=?, driver_name=?, driver_contact=?, consent_partner_notify=?, consent_date=?, active=?, notes=?, updated_at=? WHERE id=?`)
+            .run(reg, b.make_model||null, b.partner_id?Number(b.partner_id):null, b.driver_name||null, b.driver_contact||null, b.consent_partner_notify?1:0, b.consent_date||null, b.active?1:0, b.notes||null, nowIso(), id);
+          if (r.changes === 0) return notFound(res);
+          audit(auth.username, "update", "vehicle", id, reg);
+          return json(res, 200, { ok: true });
+        } catch (e) {
+          if (String(e.message).includes("UNIQUE")) return badRequest(res, "An active vehicle with this registration already exists");
+          throw e;
+        }
+      }
+    }
+
+    // --- washes ---
+    if (method === "POST" && pathname === "/api/washes") {
+      const auth = requireAuth(req, res, ["admin", "staff"]); if (!auth) return;
+      const b = await readBody(req);
+      const vehicleId = Number(b.vehicle_id);
+      const serviceDate = String(b.service_date || "").slice(0, 10);
+      if (!vehicleId || !/^\d{4}-\d{2}-\d{2}$/.test(serviceDate)) return badRequest(res, "vehicle_id and valid service_date (YYYY-MM-DD) are required");
+      const v = db.prepare("SELECT id, registration, active FROM vehicles WHERE id=?").get(vehicleId);
+      if (!v) return badRequest(res, "Vehicle not found");
+      if (!v.active) return badRequest(res, "Vehicle is inactive");
+      const priceCents = Math.round(Number(b.price_rands ?? 400) * 100);
+      const info = db.prepare(`INSERT INTO washes (vehicle_id, service_date, service_type, price_cents, staff_user, receipt_ref, notes, evidence_note, created_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`).run(vehicleId, serviceDate, b.service_type || "Deep wash (interior-focused)", priceCents, auth.username, b.receipt_ref||null, b.notes||null, b.evidence_note||null, nowIso());
+      audit(auth.username, "create", "wash", info.lastInsertRowid, `${v.registration} ${serviceDate}`);
+      const updated = getVehicleWithStatus(vehicleId);
+      return json(res, 201, { id: Number(info.lastInsertRowid), vehicle: updated });
+    }
+    if (method === "GET" && pathname === "/api/washes") {
+      const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+      const vehicleId = url.searchParams.get("vehicle_id");
+      const rows = vehicleId
+        ? db.prepare(`SELECT w.*, v.registration FROM washes w JOIN vehicles v ON v.id=w.vehicle_id WHERE w.vehicle_id=? ORDER BY w.service_date DESC, w.id DESC`).all(Number(vehicleId))
+        : db.prepare(`SELECT w.*, v.registration FROM washes w JOIN vehicles v ON v.id=w.vehicle_id ORDER BY w.service_date DESC, w.id DESC LIMIT 200`).all();
+      return json(res, 200, rows);
+    }
+
+    // --- notifications ---
+    if (method === "GET" && pathname === "/api/notifications") {
+      const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+      const rows = db.prepare(`SELECT n.*, v.registration, p.name as partner_name FROM notifications n
+        JOIN vehicles v ON v.id=n.vehicle_id LEFT JOIN partners p ON p.id=v.partner_id
+        ORDER BY n.created_at DESC LIMIT 200`).all();
+      return json(res, 200, rows);
+    }
+    if (method === "POST" && pathname === "/api/notifications/generate") {
+      const auth = requireAuth(req, res, ["admin", "staff"]); if (!auth) return;
+      const rows = listVehicles({ active: "1" });
+      let created = 0;
+      for (const v of rows) {
+        const before = db.prepare("SELECT COUNT(*) as c FROM notifications").get().c;
+        maybeCreateReminder(getVehicleWithStatus(v.id), auth.username);
+        const after = db.prepare("SELECT COUNT(*) as c FROM notifications").get().c;
+        created += (after - before);
+      }
+      audit(auth.username, "generate", "notifications", null, `created=${created}`);
+      return json(res, 200, { ok: true, created });
+    }
+
+    // --- export ---
+    if (method === "GET" && pathname === "/api/export/vehicles.csv") {
+      const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+      const rows = listVehicles({ active: url.searchParams.get("active") ?? "1", partner_id: url.searchParams.get("partner_id") || "", status: url.searchParams.get("status") || "", q: url.searchParams.get("q") || "" });
+      const header = ["registration","make_model","partner","driver_name","driver_contact","consent_partner_notify","status","last_wash_date","next_due_date","active"];
+      const lines = [header.join(",")];
+      for (const r of rows) {
+        lines.push([r.registration, r.make_model, r.partner_name, r.driver_name, r.driver_contact, r.consent_partner_notify ? "yes":"no", r.status, r.lastWashDate || "", r.nextDueDate || "", r.active?"yes":"no"].map(csvEscape).join(","));
+      }
+      const body = lines.join("\n");
+      res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=\"fleetfresh-vehicles.csv\"" });
+      return res.end(body);
+    }
+
+    // --- users (admin minimal) ---
+    if (method === "GET" && pathname === "/api/users") {
+      const auth = requireAuth(req, res, ["admin"]); if (!auth) return;
+      const rows = db.prepare("SELECT id, username, role, created_at FROM users ORDER BY username").all();
+      return json(res, 200, rows);
+    }
+    if (method === "POST" && pathname === "/api/users") {
+      const auth = requireAuth(req, res, ["admin"]); if (!auth) return;
+      const b = await readBody(req);
+      const username = String(b.username || "").trim();
+      const password = String(b.password || "");
+      const role = String(b.role || "viewer");
+      if (!username || password.length < 6) return badRequest(res, "username and password (>=6 chars) required");
+      if (!["admin","staff","viewer"].includes(role)) return badRequest(res, "invalid role");
+      try {
+        const info = db.prepare("INSERT INTO users (username, pass_hash, role, created_at) VALUES (?,?,?,?)")
+          .run(username, hashPassword(password), role, nowIso());
+        audit(auth.username, "create", "user", info.lastInsertRowid, `${username} (${role})`);
+        return json(res, 201, { id: Number(info.lastInsertRowid) });
+      } catch (e) {
+        if (String(e.message).includes("UNIQUE")) return badRequest(res, "Username already exists");
+        throw e;
+      }
+    }
+
+    // --- static ---
+    if (method === "GET") return serveStatic(req, res, pathname);
+    return notFound(res);
+  } catch (e) {
+    console.error(e);
+    if (e.message === "Invalid JSON" || e.message === "Body too large") return badRequest(res, e.message);
+    return json(res, 500, { error: "Internal server error" });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`FleetFresh running at http://localhost:${PORT}`);
+});

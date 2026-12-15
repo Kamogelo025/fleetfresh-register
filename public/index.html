@@ -1,0 +1,234 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FleetFresh Register</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">FF</div>
+      <div>
+        <div class="brand-name">FleetFresh</div>
+        <div class="brand-tag">A fresher ride, every six months.</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="userBadge" class="muted"></span>
+      <button id="logoutBtn" class="btn btn-ghost small hidden">Log out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- LOGIN -->
+    <section id="loginView" class="card login-card">
+      <h1>Sign in</h1>
+      <p class="muted">FleetFresh vehicle deep-clean register. Authorised staff only.</p>
+      <form id="loginForm" class="form-grid">
+        <label>Username <input name="username" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Sign in</button>
+        </div>
+        <div id="loginError" class="error"></div>
+      </form>
+      <p class="muted small-note">Default first-run admin: <code>admin</code> / <code>fleetfresh123</code> (change via env vars).</p>
+    </section>
+
+    <!-- APP -->
+    <section id="appView" class="hidden">
+      <nav class="tabs">
+        <button class="tab active" data-tab="dashboard">Dashboard</button>
+        <button class="tab" data-tab="vehicles">Vehicles</button>
+        <button class="tab" data-tab="partners">Partners</button>
+        <button class="tab" data-tab="notifications">Reminders</button>
+        <button class="tab admin-only" data-tab="users">Users</button>
+      </nav>
+
+      <!-- DASHBOARD -->
+      <div id="tab-dashboard" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Dashboard</h2>
+            <p class="muted">Six-month deep-wash cycle overview for participating vehicles.</p>
+          </div>
+          <button id="refreshDashBtn" class="btn">Refresh</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-value" id="statTotal">-</div><div class="stat-label">Active vehicles</div></div>
+          <div class="stat stat-green"><div class="stat-value" id="statWashed">-</div><div class="stat-label">Washed</div></div>
+          <div class="stat stat-amber"><div class="stat-value" id="statDueSoon">-</div><div class="stat-label">Due soon</div></div>
+          <div class="stat stat-orange"><div class="stat-value" id="statDue">-</div><div class="stat-label">Due</div></div>
+          <div class="stat stat-red"><div class="stat-value" id="statOverdue">-</div><div class="stat-label">Overdue</div></div>
+          <div class="stat stat-gray"><div class="stat-value" id="statBaseline">-</div><div class="stat-label">Needs baseline wash</div></div>
+        </div>
+        <div class="cards-2">
+          <div class="card">
+            <h3>This month</h3>
+            <p class="big-num" id="statMonthWashes">-</p>
+            <p class="muted">qualifying washes logged this calendar month.</p>
+          </div>
+          <div class="card">
+            <h3>Partners</h3>
+            <p class="big-num" id="statPartners">-</p>
+            <p class="muted">active participating partners/fleet operators.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="panel-header">
+            <h3>Needs attention</h3>
+            <span class="muted small-note">Due soon / Due / Overdue / Baseline</span>
+          </div>
+          <div class="table-wrap">
+            <table class="table" id="attentionTable">
+              <thead><tr><th>Registration</th><th>Partner</th><th>Status</th><th>Last wash</th><th>Next due</th><th></th></tr></thead>
+              <tbody id="attentionBody"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- VEHICLES -->
+      <div id="tab-vehicles" class="tab-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Vehicle register</h2>
+            <p class="muted">Track each vehicle's six-month deep-wash cycle. Registration number is the primary identifier.</p>
+          </div>
+          <div class="row-actions">
+            <button id="exportCsvBtn" class="btn">Export CSV</button>
+            <button id="newVehicleBtn" class="btn btn-primary admin-only">+ Add vehicle</button>
+          </div>
+        </div>
+        <div class="filters card">
+          <label>Search <input id="vSearch" placeholder="Registration, driver, model"></label>
+          <label>Status
+            <select id="vStatus">
+              <option value="">All statuses</option>
+              <option>Needs baseline wash</option>
+              <option>Washed</option>
+              <option>Due soon</option>
+              <option>Due</option>
+              <option>Overdue</option>
+              <option>Paused / inactive</option>
+            </select>
+          </label>
+          <label>Partner <select id="vPartnerFilter"><option value="">All partners</option></select></label>
+          <label>Show
+            <select id="vActive">
+              <option value="1">Active</option>
+              <option value="0">Inactive</option>
+              <option value="">All</option>
+            </select>
+          </label>
+          <div class="filter-actions"><button id="vFilterBtn" class="btn">Apply</button></div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Registration</th><th>Make/Model</th><th>Partner</th><th>Driver</th><th>Status</th><th>Last wash</th><th>Next due</th><th></th></tr></thead>
+              <tbody id="vehiclesBody"><tr><td colspan="8" class="muted">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PARTNERS -->
+      <div id="tab-partners" class="tab-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Partners</h2>
+            <p class="muted">Participating e-hailing companies / fleet operators and their notice contacts.</p>
+          </div>
+          <button id="newPartnerBtn" class="btn btn-primary admin-only">+ Add partner</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Name</th><th>Contact</th><th>Email</th><th>Phone</th><th>Channel</th><th>Active</th><th></th></tr></thead>
+              <tbody id="partnersBody"><tr><td colspan="7" class="muted">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- NOTIFICATIONS -->
+      <div id="tab-notifications" class="tab-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Reminder drafts</h2>
+            <p class="muted">Operational due/overdue notice drafts generated for authorised contacts. Review before sending through your agreed channel.</p>
+          </div>
+          <button id="generateNotifsBtn" class="btn">Generate reminders now</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Date</th><th>Vehicle</th><th>Partner</th><th>Kind</th><th>Channel</th><th>Recipient</th><th>Message</th></tr></thead>
+              <tbody id="notifsBody"><tr><td colspan="7" class="muted">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS -->
+      <div id="tab-users" class="tab-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Users</h2>
+            <p class="muted">Manage register access. Roles: admin, staff (record washes), viewer (read-only).</p>
+          </div>
+        </div>
+        <div class="cards-2">
+          <div class="card">
+            <h3>Add user</h3>
+            <form id="newUserForm" class="form-grid">
+              <label>Username <input name="username" required></label>
+              <label>Password <input name="password" type="password" minlength="6" required></label>
+              <label>Role
+                <select name="role">
+                  <option value="staff">staff</option>
+                  <option value="viewer">viewer</option>
+                  <option value="admin">admin</option>
+                </select>
+              </label>
+              <div class="form-actions"><button type="submit" class="btn btn-primary">Create user</button></div>
+              <div id="userFormMsg" class="muted"></div>
+            </form>
+          </div>
+          <div class="card">
+            <h3>Existing users</h3>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Username</th><th>Role</th><th>Created</th></tr></thead>
+                <tbody id="usersBody"><tr><td colspan="3" class="muted">Loading...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL -->
+  <div id="modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modalTitle"></h3>
+        <button id="modalClose" class="btn btn-ghost small">Close</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>FleetFresh Register</span>
+    <span class="muted">R400 per deep wash · 6-month cycle · operational record (not a compliance certification)</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
