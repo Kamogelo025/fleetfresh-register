@@ -180,7 +180,7 @@
           <td>${fmtDate(b.confirmed_date)}</td>
           <td>${badge(b.status)}</td>
           <td class="actions">
-            <button class="btn small" data-booking="${b.id}">Open</button>
+            <button class="btn small" data-booking="${b.id}">${canManageBookings() ? "View / Set slot" : "View"}</button>
           </td>
         </tr>`).join("") : `<tr><td colspan="7" class="empty">No booking requests found.</td></tr>`;
       $("#bookingsBody").querySelectorAll("[data-booking]").forEach(btn => btn.addEventListener("click", () => openBooking(Number(btn.dataset.booking))));
@@ -216,29 +216,41 @@
               ${['pending','confirmed','completed','cancelled'].map(s => `<option value="${s}" ${b.status===s?'selected':''}>${s}</option>`).join('')}
             </select>
           </label>
-          <label>Confirmed date <input name="confirmed_date" type="date" value="${esc((b.confirmed_date||'').slice(0,10))}"></label>
-          <label style="grid-column:1/-1">Admin message / note <textarea name="admin_notes" placeholder="Message to driver or internal note">${esc(b.admin_notes||'')}</textarea></label>
+          <label>Confirmed slot / date <input name="confirmed_date" type="date" value="${esc((b.confirmed_date||'').slice(0,10))}"></label>
+          <label style="grid-column:1/-1">Admin message / note <textarea name="admin_notes" placeholder="Message to driver (e.g. confirmed slot/time, what to bring)">${esc(b.admin_notes||'')}</textarea></label>
           <div class="form-actions" style="grid-column:1/-1">
-            <button type="submit" class="btn btn-primary">Save Booking</button>
+            <button type="submit" class="btn btn-primary">Confirm Slot & Save</button>
+            ${b.status !== 'confirmed' ? `<button type="button" class="btn" id="quickConfirmBooking">Accept & Confirm Slot</button>` : ""}
             <span id="bookingManageMsg" class="msg"></span>
           </div>
         </form>
-        <p class="muted small-note">Confirming a booking will create/link the vehicle in the register if needed. Mark as completed after the wash is logged.</p>
+        <p class="muted small-note">Set a suitable date, then confirm. Confirming links/creates the vehicle in the register. The driver can see the confirmed slot via booking reference.</p>
         ` : `<div class="inline-note">You have read-only access.</div>`}
       `);
       const form = $("#bookingManageForm");
-      if (form) form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const fd = new FormData(form);
-        const body = Object.fromEntries(fd.entries());
-        try {
+      if (form) {
+        const submitBooking = async (body) => {
           await api(`/api/bookings/${id}`, { method:"PUT", body: JSON.stringify(body) });
-          setMsg($("#bookingManageMsg"), "Booking updated.", true);
+          setMsg($("#bookingManageMsg"), "Booking updated. Driver can check status with their reference.", true);
           await loadBookings();
           await loadDashboard();
-          setTimeout(closeModal, 350);
-        } catch (err) { setMsg($("#bookingManageMsg"), err.message, false); }
-      });
+          setTimeout(closeModal, 400);
+        };
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const body = Object.fromEntries(fd.entries());
+          try { await submitBooking(body); } catch (err) { setMsg($("#bookingManageMsg"), err.message, false); }
+        });
+        const quick = $("#quickConfirmBooking");
+        if (quick) quick.addEventListener("click", async () => {
+          const fd = new FormData(form);
+          const body = Object.fromEntries(fd.entries());
+          body.status = "confirmed";
+          if (!body.confirmed_date) { setMsg($("#bookingManageMsg"), "Pick a confirmed slot/date first.", false); return; }
+          try { await submitBooking(body); } catch (err) { setMsg($("#bookingManageMsg"), err.message, false); }
+        });
+      }
     } catch (e) { openModal("Error", `<p class="error">${esc(e.message)}</p>`); }
   }
   // --- partners ---
