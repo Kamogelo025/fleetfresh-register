@@ -36,6 +36,9 @@ Environment variables:
 - `ADMIN_USER` / `ADMIN_PASS` (seed admin account on first run)
 - `PUBLIC_BOOKING_URL` (link included in email reminders)
 - Email reminders (SMTP): `SMTP_HOST`, `SMTP_PORT` (default 587/465), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `SMTP_SECURE=true` for implicit TLS
+
+For Gmail: copy `.env.example` to `.env`, set `SMTP_USER` to your Gmail address, `MAIL_FROM` to the same address, and `SMTP_PASS` to a 16-character Google App Password (Google Account → Security → 2-Step Verification → App passwords). The app loads `.env` automatically on start. `.env` is git-ignored.
+
 - Admin can send due/baseline owner emails from **Reminders → Send due emails now**. Vehicle owner email is taken from booking/driver contact if it is an email address.
 
 ## Notes
