@@ -341,7 +341,7 @@
         <div class="panel-header">
           <div>
             <h2>Reminders & email notifications</h2>
-            <p class="muted">Due/overdue notice drafts, plus real email reminders to vehicle owners' email addresses. Email sending requires SMTP config.</p>
+            <p class="muted">Due/overdue notice drafts and owner email reminders. Without SMTP, reminder emails are saved to the local outbox for manual sending.</p>
             <p id="emailConfigLine" class="muted small-note">Checking email configuration...</p>
           </div>
           <div class="row-actions">
@@ -358,6 +358,16 @@
               <span id="testEmailMsg" class="msg"></span>
             </div>
           </form>
+        </div>
+        <div class="card">
+          <h3>Local email outbox</h3>
+          <p class="muted small-note">Saved when SMTP is unavailable. These are not delivered automatically.</p>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Saved</th><th>To</th><th>Subject</th><th>Message</th></tr></thead>
+              <tbody id="outboxBody"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+            </table>
+          </div>
         </div>
         <div class="card">
           <div class="table-wrap">

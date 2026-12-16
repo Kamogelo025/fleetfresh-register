@@ -11,7 +11,7 @@ Based on the FleetFresh concept: R400 interior-focused deep wash, six-month serv
 - Append-only service log (qualifying washes reset the six-month cycle)
 - Automatic status calculation using calendar-month arithmetic
 - Dashboard with status counts and filters (status/partner/search)
-- Due-soon / due / overdue reminder drafts (recorded in-app; no external sending)
+- Due-soon / due / overdue reminder drafts and owner email reminders (live SMTP or local outbox)
 - CSV export of vehicle status
 - Role-based access: **admin** (manage partners/vehicles/washes), **staff** (record washes), **viewer** (read-only)
 - Local SQLite database (`data/fleetfresh.db`) using Node's built-in `node:sqlite`
@@ -35,11 +35,12 @@ Environment variables:
 - `PORT` (default 3000)
 - `ADMIN_USER` / `ADMIN_PASS` (seed admin account on first run)
 - `PUBLIC_BOOKING_URL` (link included in email reminders)
-- Email reminders (SMTP): `SMTP_HOST`, `SMTP_PORT` (default 587/465), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `SMTP_SECURE=true` for implicit TLS
+- `EMAIL_MODE` (`outbox` by default): saves reminder emails to `data/email-outbox.jsonl` for manual sending; no SMTP account required
+- Email reminders (SMTP mode): set `EMAIL_MODE=smtp`, then `SMTP_HOST`, `SMTP_PORT` (default 587/465), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `SMTP_SECURE=true` for implicit TLS
 
-For Gmail: copy `.env.example` to `.env`, set `SMTP_USER` to your Gmail address, `MAIL_FROM` to the same address, and `SMTP_PASS` to a 16-character Google App Password (Google Account → Security → 2-Step Verification → App passwords). The app loads `.env` automatically on start. `.env` is git-ignored.
+For Gmail SMTP: set `SMTP_USER` to your Gmail address, `MAIL_FROM` to the same address, and `SMTP_PASS` to a 16-character Google App Password (Google Account → Security → 2-Step Verification → App passwords). The app loads `.env` automatically on start. `.env` and the local outbox are git-ignored.
 
-- Admin can send due/baseline owner emails from **Reminders → Send due emails now**. Vehicle owner email is taken from booking/driver contact if it is an email address.
+- Admin can send due/baseline owner emails from **Reminders → Send due emails now**. Vehicle owner email is taken from booking/driver contact if it is an email address. In outbox mode, the Reminders tab shows saved emails under **Local email outbox**.
 
 ## Notes
 

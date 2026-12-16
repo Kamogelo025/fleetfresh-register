@@ -9,7 +9,7 @@ const {
   verifyPassword, hashPassword, makeBookingRef, findOrCreateVehicleForBooking,
   emailKindForVehicle
 } = require("./lib/db");
-const { sendMail, smtpConfig } = require("./lib/mail");
+const { sendMail, smtpConfig, emailMode, readOutbox } = require("./lib/mail");
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -121,9 +121,14 @@ async function sendOwnerEmailIfDue(vehicle, actor) {
     overdue: `FleetFresh: deep wash overdue for ${vehicle.registration}`
   };
   const result = await sendMail({ to, subject: subjectMap[kind], text: reminderEmailText(vehicle, kind) });
+  const status = result.mode === "outbox" ? "outbox" : result.ok ? "sent" : "failed";
+  const message = status === "outbox"
+    ? `Email saved to local outbox: ${subjectMap[kind]}`
+    : status === "sent" ? `Email sent: ${subjectMap[kind]}` : `Email failed: ${result.error || "unknown"}`;
+  const action = status === "outbox" ? "email_outbox" : status === "sent" ? "email_sent" : "email_failed";
   db.prepare(`INSERT INTO notifications (vehicle_id, kind, channel, recipient, message, status, created_at, created_by)
-    VALUES (?,?,?,?,?,?,?,?)`).run(vehicle.id, `email_${kind}`, "email", to, result.ok ? `Email sent: ${subjectMap[kind]}` : `Email failed: ${result.error || "unknown"}`, result.ok ? "sent" : "failed", nowIso(), actor || "system");
-  audit(actor || "system", result.ok ? "email_sent" : "email_failed", "vehicle", vehicle.id, `${vehicle.registration} ${kind}`);
+    VALUES (?,?,?,?,?,?,?,?)`).run(vehicle.id, `email_${kind}`, "email", to, message, status, nowIso(), actor || "system");
+  audit(actor || "system", action, "vehicle", vehicle.id, `${vehicle.registration} ${kind}`);
   return result;
 }
 
@@ -391,22 +396,28 @@ const server = http.createServer(async (req, res) => {
     if (method === "GET" && pathname === "/api/email-reminders/config") {
       const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
       const cfg = smtpConfig();
-      return json(res, 200, { configured: !!cfg, from: cfg ? cfg.from : null });
+      const mode = emailMode();
+      return json(res, 200, { configured: !!cfg, mode, ready: mode === "outbox" || !!cfg, from: cfg && mode === "smtp" ? cfg.from : "FleetFresh local outbox" });
+    }
+    if (method === "GET" && pathname === "/api/email-outbox") {
+      const auth = requireAuth(req, res, ["admin", "staff"]); if (!auth) return;
+      return json(res, 200, readOutbox().slice(0, 100));
     }
     if (method === "POST" && pathname === "/api/email-reminders/send-due") {
       const auth = requireAuth(req, res, ["admin", "staff"]); if (!auth) return;
       const vehicles = listVehicles({ active: "1" });
-      let sent = 0, failed = 0, skipped = 0;
+      let sent = 0, queued = 0, failed = 0, skipped = 0;
       const details = [];
       for (const v of vehicles) {
         const full = getVehicleWithStatus(v.id);
         const r = await sendOwnerEmailIfDue(full, auth.username);
-        if (r.ok) { sent++; details.push(`${v.registration}: sent`); }
+        if (r.ok && r.mode === "outbox") { queued++; details.push(`${v.registration}: saved to outbox`); }
+        else if (r.ok) { sent++; details.push(`${v.registration}: sent`); }
         else if (r.reason) skipped++;
         else { failed++; details.push(`${v.registration}: ${r.error || "failed"}`); }
       }
-      audit(auth.username, "send_email_reminders", "notifications", null, `sent=${sent} failed=${failed} skipped=${skipped}`);
-      return json(res, 200, { ok: true, sent, failed, skipped, details });
+      audit(auth.username, "send_email_reminders", "notifications", null, `sent=${sent} queued=${queued} failed=${failed} skipped=${skipped}`);
+      return json(res, 200, { ok: true, sent, queued, failed, skipped, details });
     }
     if (method === "POST" && pathname === "/api/email-reminders/send-test") {
       const auth = requireAuth(req, res, ["admin"]); if (!auth) return;
@@ -482,7 +493,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`FleetFresh running at http://localhost:${PORT}`);
-  if (smtpConfig()) {
+  if (emailMode() === "outbox" || smtpConfig()) {
     setInterval(async () => {
       try {
         const vehicles = listVehicles({ active: "1" });

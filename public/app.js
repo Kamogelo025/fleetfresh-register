@@ -523,10 +523,26 @@
   async function loadEmailConfig() {
     try {
       const r = await api("/api/email-reminders/config");
-      $("#emailConfigLine").textContent = r.configured
-        ? `Email reminders are configured. Sender: ${r.from}`
-        : "Email reminders are not configured yet. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM in the environment.";
+      $("#emailConfigLine").textContent = r.mode === "outbox"
+        ? "Local outbox mode: reminder emails are saved in FleetFresh for manual sending. No SMTP account is required."
+        : r.configured
+          ? `Email reminders are configured. Sender: ${r.from}`
+          : "Email reminders are not configured yet. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM in the environment.";
     } catch (e) { $("#emailConfigLine").textContent = "Could not load email configuration."; }
+    await loadOutbox();
+  }
+
+  async function loadOutbox() {
+    try {
+      const rows = await api("/api/email-outbox");
+      $("#outboxBody").innerHTML = rows.length ? rows.map(n => `
+        <tr>
+          <td>${esc((n.created_at || "").slice(0, 16).replace("T", " "))}</td>
+          <td>${esc(n.to || "-")}</td>
+          <td>${esc(n.subject || "-")}</td>
+          <td style="min-width:280px; white-space:pre-wrap">${esc(n.text || "")}</td>
+        </tr>`).join("") : `<tr><td colspan="4" class="empty">No emails saved to the local outbox yet.</td></tr>`;
+    } catch (e) { $("#outboxBody").innerHTML = `<tr><td colspan="4" class="error">${esc(e.message)}</td></tr>`; }
   }
 
   $("#sendDueEmailsBtn").addEventListener("click", async () => {
@@ -534,8 +550,9 @@
     btn.disabled = true; btn.textContent = "Sending...";
     try {
       const r = await api("/api/email-reminders/send-due", { method:"POST", body:"{}" });
-      btn.textContent = `Sent ${r.sent}, failed ${r.failed}`;
+      btn.textContent = `Saved ${r.queued || 0}, sent ${r.sent || 0}, failed ${r.failed || 0}`;
       await loadNotifications();
+      await loadOutbox();
       setTimeout(() => { btn.disabled = false; btn.textContent = "Send due emails now"; }, 1800);
     } catch (e) { btn.disabled = false; btn.textContent = "Send due emails now"; alert(e.message); }
   });
@@ -546,7 +563,8 @@
     const msg = $("#testEmailMsg");
     try {
       const r = await api("/api/email-reminders/send-test", { method:"POST", body: JSON.stringify({ to: fd.get("to") }) });
-      setMsg(msg, "Test email sent.", true);
+      setMsg(msg, r.mode === "outbox" ? "Test email saved to local outbox." : "Test email sent.", true);
+      await loadOutbox();
       e.target.reset();
     } catch (err) { setMsg(msg, err.message, false); }
   });
