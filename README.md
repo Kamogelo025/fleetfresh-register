@@ -34,7 +34,9 @@ Environment variables:
 
 - `PORT` (default 3000)
 - `ADMIN_USER` / `ADMIN_PASS` (seed admin account on first run)
-- `SESSION_SECRET` (session signing secret; set in production)
+- `PUBLIC_BOOKING_URL` (link included in email reminders)
+- Email reminders (SMTP): `SMTP_HOST`, `SMTP_PORT` (default 587/465), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `SMTP_SECURE=true` for implicit TLS
+- Admin can send due/baseline owner emails from **Reminders → Send due emails now**. Vehicle owner email is taken from booking/driver contact if it is an email address.
 
 ## Notes
 

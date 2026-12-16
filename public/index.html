@@ -340,15 +340,29 @@
       <div id="tab-notifications" class="tab-panel hidden">
         <div class="panel-header">
           <div>
-            <h2>Reminder drafts</h2>
-            <p class="muted">Operational due/overdue notice drafts generated for authorised contacts. Review before sending through your agreed channel.</p>
+            <h2>Reminders & email notifications</h2>
+            <p class="muted">Due/overdue notice drafts, plus real email reminders to vehicle owners' email addresses. Email sending requires SMTP config.</p>
+            <p id="emailConfigLine" class="muted small-note">Checking email configuration...</p>
           </div>
-          <button id="generateNotifsBtn" class="btn">Generate reminders now</button>
+          <div class="row-actions">
+            <button id="sendDueEmailsBtn" class="btn btn-primary">Send due emails now</button>
+            <button id="generateNotifsBtn" class="btn">Generate notice drafts</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Send a test email (admin)</h3>
+          <form id="testEmailForm" class="form-grid two admin-only">
+            <label>Recipient email <input name="to" type="email" required placeholder="owner@example.com"></label>
+            <div class="form-actions">
+              <button type="submit" class="btn">Send test email</button>
+              <span id="testEmailMsg" class="msg"></span>
+            </div>
+          </form>
         </div>
         <div class="card">
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Date</th><th>Vehicle</th><th>Partner</th><th>Kind</th><th>Channel</th><th>Recipient</th><th>Message</th></tr></thead>
+              <thead><tr><th>Date</th><th>Vehicle</th><th>Partner</th><th>Kind</th><th>Channel</th><th>Recipient</th><th>Message</th><th>Status</th></tr></thead>
               <tbody id="notifsBody"><tr><td colspan="7" class="muted">Loading...</td></tr></tbody>
             </table>
           </div>

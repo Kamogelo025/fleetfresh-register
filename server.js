@@ -5,8 +5,10 @@ const { URL } = require("url");
 const {
   db, nowIso, audit, normalizeReg, getVehicleWithStatus, listVehicles,
   dashboardSummary, getLastWash, createSession, getSession, deleteSession,
-  verifyPassword, hashPassword, makeBookingRef, findOrCreateVehicleForBooking
+  verifyPassword, hashPassword, makeBookingRef, findOrCreateVehicleForBooking,
+  emailKindForVehicle
 } = require("./lib/db");
+const { sendMail, smtpConfig } = require("./lib/mail");
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -87,6 +89,41 @@ function buildNotice(vehicle, kind) {
   }
   const label = kind === "overdue" ? "overdue" : "due";
   return `FleetFresh status update: vehicle ${reg}, registered with ${partner}, is ${label} for its six-month deep wash. Last recorded wash: ${last}. Please ask the driver to book or update us if the vehicle has left your fleet.`;
+}
+
+function reminderEmailText(vehicle, kind) {
+  const reg = vehicle.registration;
+  const last = vehicle.lastWashDate || "none";
+  const due = vehicle.nextDueDate || "n/a";
+  if (kind === "baseline") {
+    return `Hello ${vehicle.driver_name || "there"},\n\nYour vehicle ${reg} is registered with FleetFresh but we do not yet have a recorded baseline deep wash.\n\nPlease book your first interior-focused deep wash (R400) so we can start your six-month service cycle.\n\nThank you,\nFleetFresh`;
+  }
+  if (kind === "due_soon") {
+    return `Hello ${vehicle.driver_name || "there"},\n\nFleetFresh reminder: vehicle ${reg} last had a deep wash on ${last}. Its next six-month wash is due on ${due}.\n\nPlease book your deep wash soon: ${process.env.PUBLIC_BOOKING_URL || "http://localhost:3000/#book"}\n\nThank you,\nFleetFresh`;
+  }
+  const label = kind === "overdue" ? "overdue" : "due";
+  return `Hello ${vehicle.driver_name || "there"},\n\nFleetFresh status update: vehicle ${reg} is ${label} for its six-month interior deep wash. Last recorded wash: ${last}. Next due date: ${due}.\n\nPlease book at ${process.env.PUBLIC_BOOKING_URL || "http://localhost:3000/#book"} or reply to this email if the vehicle is no longer active.\n\nThank you,\nFleetFresh`;
+}
+
+function emailAlreadySentToday(vehicleId, kind) {
+  return !!db.prepare("SELECT id FROM notifications WHERE vehicle_id=? AND kind=? AND channel='email' AND substr(created_at,1,10)=?").get(vehicleId, kind, new Date().toISOString().slice(0,10));
+}
+
+async function sendOwnerEmailIfDue(vehicle, actor) {
+  const kind = emailKindForVehicle(vehicle);
+  if (!kind || emailAlreadySentToday(vehicle.id, kind)) return { sent: false, reason: "not due or already sent" };
+  const to = String(vehicle.driver_contact).trim();
+  const subjectMap = {
+    baseline: `FleetFresh: book your baseline deep wash for ${vehicle.registration}`,
+    due_soon: `FleetFresh: deep wash due soon for ${vehicle.registration}`,
+    due: `FleetFresh: deep wash due for ${vehicle.registration}`,
+    overdue: `FleetFresh: deep wash overdue for ${vehicle.registration}`
+  };
+  const result = await sendMail({ to, subject: subjectMap[kind], text: reminderEmailText(vehicle, kind) });
+  db.prepare(`INSERT INTO notifications (vehicle_id, kind, channel, recipient, message, status, created_at, created_by)
+    VALUES (?,?,?,?,?,?,?,?)`).run(vehicle.id, `email_${kind}`, "email", to, result.ok ? `Email sent: ${subjectMap[kind]}` : `Email failed: ${result.error || "unknown"}`, result.ok ? "sent" : "failed", nowIso(), actor || "system");
+  audit(actor || "system", result.ok ? "email_sent" : "email_failed", "vehicle", vehicle.id, `${vehicle.registration} ${kind}`);
+  return result;
 }
 
 function maybeCreateReminder(vehicle, actor) {
@@ -350,6 +387,35 @@ const server = http.createServer(async (req, res) => {
         ORDER BY n.created_at DESC LIMIT 200`).all();
       return json(res, 200, rows);
     }
+    if (method === "GET" && pathname === "/api/email-reminders/config") {
+      const auth = requireAuth(req, res, ["admin", "staff", "viewer"]); if (!auth) return;
+      const cfg = smtpConfig();
+      return json(res, 200, { configured: !!cfg, from: cfg ? cfg.from : null });
+    }
+    if (method === "POST" && pathname === "/api/email-reminders/send-due") {
+      const auth = requireAuth(req, res, ["admin", "staff"]); if (!auth) return;
+      const vehicles = listVehicles({ active: "1" });
+      let sent = 0, failed = 0, skipped = 0;
+      const details = [];
+      for (const v of vehicles) {
+        const full = getVehicleWithStatus(v.id);
+        const r = await sendOwnerEmailIfDue(full, auth.username);
+        if (r.ok) { sent++; details.push(`${v.registration}: sent`); }
+        else if (r.reason) skipped++;
+        else { failed++; details.push(`${v.registration}: ${r.error || "failed"}`); }
+      }
+      audit(auth.username, "send_email_reminders", "notifications", null, `sent=${sent} failed=${failed} skipped=${skipped}`);
+      return json(res, 200, { ok: true, sent, failed, skipped, details });
+    }
+    if (method === "POST" && pathname === "/api/email-reminders/send-test") {
+      const auth = requireAuth(req, res, ["admin"]); if (!auth) return;
+      const b = await readBody(req);
+      const to = String(b.to || "").trim();
+      if (!to) return badRequest(res, "Recipient email is required");
+      const result = await sendMail({ to, subject: "FleetFresh test email", text: "This is a test email from FleetFresh. If you received it, email reminders are configured correctly." });
+      audit(auth.username, "test_email", "notifications", null, `${to}: ${result.ok ? "sent" : result.error}`);
+      return json(res, result.ok ? 200 : 400, result);
+    }
     if (method === "POST" && pathname === "/api/notifications/generate") {
       const auth = requireAuth(req, res, ["admin", "staff"]); if (!auth) return;
       const rows = listVehicles({ active: "1" });
@@ -415,4 +481,12 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`FleetFresh running at http://localhost:${PORT}`);
+  if (smtpConfig()) {
+    setInterval(async () => {
+      try {
+        const vehicles = listVehicles({ active: "1" });
+        for (const v of vehicles) await sendOwnerEmailIfDue(getVehicleWithStatus(v.id), "system");
+      } catch (e) { console.error("scheduled email reminder error", e.message); }
+    }, 1000 * 60 * 60 * 24);
+  }
 });

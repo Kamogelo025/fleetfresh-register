@@ -51,7 +51,7 @@
     if (name === "bookings") loadBookings();
     if (name === "vehicles") { loadPartners().then(loadVehicles); }
     if (name === "partners") loadPartnersTable();
-    if (name === "notifications") loadNotifications();
+    if (name === "notifications") { loadEmailConfig(); loadNotifications(); }
     if (name === "users") loadUsers();
   }
 
@@ -520,6 +520,37 @@
   }
 
   // --- notifications ---
+  async function loadEmailConfig() {
+    try {
+      const r = await api("/api/email-reminders/config");
+      $("#emailConfigLine").textContent = r.configured
+        ? `Email reminders are configured. Sender: ${r.from}`
+        : "Email reminders are not configured yet. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM in the environment.";
+    } catch (e) { $("#emailConfigLine").textContent = "Could not load email configuration."; }
+  }
+
+  $("#sendDueEmailsBtn").addEventListener("click", async () => {
+    const btn = $("#sendDueEmailsBtn");
+    btn.disabled = true; btn.textContent = "Sending...";
+    try {
+      const r = await api("/api/email-reminders/send-due", { method:"POST", body:"{}" });
+      btn.textContent = `Sent ${r.sent}, failed ${r.failed}`;
+      await loadNotifications();
+      setTimeout(() => { btn.disabled = false; btn.textContent = "Send due emails now"; }, 1800);
+    } catch (e) { btn.disabled = false; btn.textContent = "Send due emails now"; alert(e.message); }
+  });
+
+  $("#testEmailForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const msg = $("#testEmailMsg");
+    try {
+      const r = await api("/api/email-reminders/send-test", { method:"POST", body: JSON.stringify({ to: fd.get("to") }) });
+      setMsg(msg, "Test email sent.", true);
+      e.target.reset();
+    } catch (err) { setMsg(msg, err.message, false); }
+  });
+
   async function loadNotifications() {
     try {
       const rows = await api("/api/notifications");
@@ -532,8 +563,9 @@
           <td>${esc(n.channel || "-")}</td>
           <td>${esc(n.recipient || "-")}</td>
           <td style="min-width:280px">${esc(n.message)}</td>
-        </tr>`).join("") : `<tr><td colspan="7" class="empty">No reminders drafted yet. Reminders are created when vehicles are due soon/due/overdue.</td></tr>`;
-    } catch (e) { $("#notifsBody").innerHTML = `<tr><td colspan="7" class="error">${esc(e.message)}</td></tr>`; }
+          <td>${badge(n.status)}</td>
+        </tr>`).join("") : `<tr><td colspan="8" class="empty">No reminders drafted yet. Reminders are created when vehicles are due soon/due/overdue.</td></tr>`;
+    } catch (e) { $("#notifsBody").innerHTML = `<tr><td colspan="8" class="error">${esc(e.message)}</td></tr>`; }
   }
   $("#generateNotifsBtn").addEventListener("click", async () => {
     const btn = $("#generateNotifsBtn");
