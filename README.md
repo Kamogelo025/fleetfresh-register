@@ -44,7 +44,7 @@ SendGrid equivalent: `SMTP_HOST=smtp.sendgrid.net`, `SMTP_PORT=587`, `SMTP_USER=
 
 The app loads `.env` automatically on start; restart after changing it. `.env` and the local outbox are git-ignored.
 
-- In outbox mode, admin prepares due/baseline owner email drafts from **Reminders → Prepare due email drafts** and opens each draft under **Local email outbox**. In SMTP mode, the button becomes **Send due emails now** and emails are sent automatically. Drafts are addressed to the driver email provided at booking; confirming a booking copies that email onto the vehicle record.
+- In outbox mode, admin prepares due/baseline owner email drafts from **Reminders → Prepare due email drafts** and opens each draft under **Local email outbox**. In SMTP mode, the button becomes **Send due emails now** and emails are sent automatically. Drafts are addressed to the driver email provided at booking; confirming a booking, starting the app, or sending due reminders copies that email onto the vehicle record.
 
 ## Notes
 

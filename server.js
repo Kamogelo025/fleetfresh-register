@@ -7,7 +7,7 @@ const {
   db, nowIso, audit, normalizeReg, getVehicleWithStatus, listVehicles,
   dashboardSummary, getLastWash, createSession, getSession, deleteSession,
   verifyPassword, hashPassword, makeBookingRef, findOrCreateVehicleForBooking,
-  emailKindForVehicle
+  emailKindForVehicle, syncBookingEmailsToVehicles
 } = require("./lib/db");
 const { sendMail, smtpConfig, emailMode, readOutbox } = require("./lib/mail");
 
@@ -407,6 +407,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === "POST" && pathname === "/api/email-reminders/send-due") {
       const auth = requireAuth(req, res, ["admin", "staff"]); if (!auth) return;
+      syncBookingEmailsToVehicles();
       const vehicles = listVehicles({ active: "1" });
       let sent = 0, queued = 0, failed = 0, skipped = 0;
       const details = [];
@@ -494,6 +495,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
+  syncBookingEmailsToVehicles();
   console.log(`FleetFresh running at http://localhost:${PORT}`);
   if (emailMode() === "outbox" || smtpConfig()) {
     setInterval(async () => {
