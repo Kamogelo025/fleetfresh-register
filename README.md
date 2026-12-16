@@ -35,12 +35,12 @@ Environment variables:
 - `PORT` (default 3000)
 - `ADMIN_USER` / `ADMIN_PASS` (seed admin account on first run)
 - `PUBLIC_BOOKING_URL` (link included in email reminders)
-- `EMAIL_MODE` (`outbox` by default): saves reminder emails to `data/email-outbox.jsonl` for manual sending; no SMTP account required
+- `EMAIL_MODE` (`outbox` by default): saves reminder emails to `data/email-outbox.jsonl`; open each draft from **Reminders → Local email outbox** to send it from your email app; no SMTP account required
 - Email reminders (SMTP mode): set `EMAIL_MODE=smtp`, then `SMTP_HOST`, `SMTP_PORT` (default 587/465), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `SMTP_SECURE=true` for implicit TLS
 
 For Gmail SMTP: set `SMTP_USER` to your Gmail address, `MAIL_FROM` to the same address, and `SMTP_PASS` to a 16-character Google App Password (Google Account → Security → 2-Step Verification → App passwords). The app loads `.env` automatically on start. `.env` and the local outbox are git-ignored.
 
-- Admin can send due/baseline owner emails from **Reminders → Send due emails now**. Vehicle owner email is taken from booking/driver contact if it is an email address. In outbox mode, the Reminders tab shows saved emails under **Local email outbox**.
+- Admin can prepare due/baseline owner email drafts from **Reminders → Prepare due email drafts**. Drafts are addressed to the driver email provided at booking; confirming a booking copies that email onto the vehicle record. In outbox mode, open each draft under **Local email outbox** to send it from your email app.
 
 ## Notes
 

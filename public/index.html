@@ -125,7 +125,7 @@
           <form id="publicBookingForm" class="form-grid two">
             <label>Full name * <input name="driver_name" required placeholder="Your name and surname"></label>
             <label>Contact number * <input name="driver_contact" required placeholder="e.g. 071 234 5678"></label>
-            <label>Email (optional) <input name="driver_email" type="email" placeholder="you@example.com"></label>
+            <label>Email for reminders (optional) <input name="driver_email" type="email" placeholder="you@example.com"></label>
             <label>Vehicle registration * <input name="registration" required placeholder="e.g. CA 123-456"></label>
             <label>Vehicle make/model <input name="make_model" placeholder="e.g. Toyota Corolla"></label>
             <label>E-hailing partner/fleet (optional) <input name="partner_name" placeholder="e.g. Uber / Bolt / Fleet name"></label>
@@ -341,31 +341,31 @@
         <div class="panel-header">
           <div>
             <h2>Reminders & email notifications</h2>
-            <p class="muted">Due/overdue notice drafts and owner email reminders. Without SMTP, reminder emails are saved to the local outbox for manual sending.</p>
+            <p class="muted">Due/overdue notice drafts and owner email reminders. Reminder drafts are addressed to the driver email provided at booking and can be sent from your email app.</p>
             <p id="emailConfigLine" class="muted small-note">Checking email configuration...</p>
           </div>
           <div class="row-actions">
-            <button id="sendDueEmailsBtn" class="btn btn-primary">Send due emails now</button>
+            <button id="sendDueEmailsBtn" class="btn btn-primary">Prepare due email drafts</button>
             <button id="generateNotifsBtn" class="btn">Generate notice drafts</button>
           </div>
         </div>
         <div class="card">
-          <h3>Send a test email (admin)</h3>
+          <h3>Prepare a test email draft (admin)</h3>
           <form id="testEmailForm" class="form-grid two admin-only">
             <label>Recipient email <input name="to" type="email" required placeholder="owner@example.com"></label>
             <div class="form-actions">
-              <button type="submit" class="btn">Send test email</button>
+              <button type="submit" class="btn">Prepare test draft</button>
               <span id="testEmailMsg" class="msg"></span>
             </div>
           </form>
         </div>
         <div class="card">
           <h3>Local email outbox</h3>
-          <p class="muted small-note">Saved when SMTP is unavailable. These are not delivered automatically.</p>
+          <p class="muted small-note">Drafts are addressed to the driver email provided at booking. Click Open draft to send it from your email app.</p>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Saved</th><th>To</th><th>Subject</th><th>Message</th></tr></thead>
-              <tbody id="outboxBody"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+              <thead><tr><th>Saved</th><th>To</th><th>Subject</th><th>Message</th><th>Draft</th></tr></thead>
+              <tbody id="outboxBody"><tr><td colspan="5" class="muted">Loading...</td></tr></tbody>
             </table>
           </div>
         </div>

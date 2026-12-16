@@ -251,8 +251,10 @@ const server = http.createServer(async (req, res) => {
         const admin_notes = b.admin_notes !== undefined ? String(b.admin_notes||"").trim() : row.admin_notes;
         let vehicle_id = row.vehicle_id;
         // on confirm/completed, ensure vehicle exists in register
-        if ((status === 'confirmed' || status === 'completed') && !vehicle_id) {
-          vehicle_id = findOrCreateVehicleForBooking(row);
+        if (status === 'confirmed' || status === 'completed') {
+          if (!vehicle_id) vehicle_id = findOrCreateVehicleForBooking(row);
+          const bookingEmail = String(row.driver_email || "").trim();
+          if (bookingEmail) db.prepare("UPDATE vehicles SET driver_contact=?, updated_at=? WHERE id=?").run(bookingEmail, nowIso(), vehicle_id);
         }
         db.prepare("UPDATE bookings SET status=?, confirmed_date=?, admin_notes=?, vehicle_id=?, updated_at=? WHERE id=?")
           .run(status, confirmed_date, admin_notes || null, vehicle_id || null, nowIso(), id);

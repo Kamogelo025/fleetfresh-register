@@ -9,6 +9,10 @@
     return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
   }
   function fmtDate(d) { return d ? String(d).slice(0,10) : "-"; }
+  function mailtoLink(to, subject, body) {
+    const addr = encodeURIComponent(String(to || "").trim()).replace(/%40/g, "@").replace(/%2C/g, ",");
+    return `mailto:${addr}?subject=${encodeURIComponent(String(subject || ""))}&body=${encodeURIComponent(String(body || ""))}`;
+  }
   function badge(status) {
     const map = {
       "Washed": "badge-washed", "Due soon": "badge-due-soon", "Due": "badge-due", "Overdue": "badge-overdue",
@@ -524,7 +528,7 @@
     try {
       const r = await api("/api/email-reminders/config");
       $("#emailConfigLine").textContent = r.mode === "outbox"
-        ? "Local outbox mode: reminder emails are saved in FleetFresh for manual sending. No SMTP account is required."
+        ? "Local outbox mode: draft reminders are saved here. Open a draft to send it from your email app; recipients are the driver emails from bookings."
         : r.configured
           ? `Email reminders are configured. Sender: ${r.from}`
           : "Email reminders are not configured yet. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM in the environment.";
@@ -538,11 +542,12 @@
       $("#outboxBody").innerHTML = rows.length ? rows.map(n => `
         <tr>
           <td>${esc((n.created_at || "").slice(0, 16).replace("T", " "))}</td>
-          <td>${esc(n.to || "-")}</td>
+          <td class="mono">${esc(n.to || "-")}</td>
           <td>${esc(n.subject || "-")}</td>
           <td style="min-width:280px; white-space:pre-wrap">${esc(n.text || "")}</td>
-        </tr>`).join("") : `<tr><td colspan="4" class="empty">No emails saved to the local outbox yet.</td></tr>`;
-    } catch (e) { $("#outboxBody").innerHTML = `<tr><td colspan="4" class="error">${esc(e.message)}</td></tr>`; }
+          <td><a class="btn small" href="${esc(mailtoLink(n.to, n.subject, n.text))}">Open draft</a></td>
+        </tr>`).join("") : `<tr><td colspan="5" class="empty">No emails saved to the local outbox yet.</td></tr>`;
+    } catch (e) { $("#outboxBody").innerHTML = `<tr><td colspan="5" class="error">${esc(e.message)}</td></tr>`; }
   }
 
   $("#sendDueEmailsBtn").addEventListener("click", async () => {
@@ -550,7 +555,7 @@
     btn.disabled = true; btn.textContent = "Sending...";
     try {
       const r = await api("/api/email-reminders/send-due", { method:"POST", body:"{}" });
-      btn.textContent = `Saved ${r.queued || 0}, sent ${r.sent || 0}, failed ${r.failed || 0}`;
+      btn.textContent = `Prepared ${r.queued || 0} draft(s), sent ${r.sent || 0}, failed ${r.failed || 0}`;
       await loadNotifications();
       await loadOutbox();
       setTimeout(() => { btn.disabled = false; btn.textContent = "Send due emails now"; }, 1800);
@@ -563,7 +568,7 @@
     const msg = $("#testEmailMsg");
     try {
       const r = await api("/api/email-reminders/send-test", { method:"POST", body: JSON.stringify({ to: fd.get("to") }) });
-      setMsg(msg, r.mode === "outbox" ? "Test email saved to local outbox." : "Test email sent.", true);
+      setMsg(msg, r.mode === "outbox" ? "Test draft saved to local outbox. Open it to send." : "Test email sent.", true);
       await loadOutbox();
       e.target.reset();
     } catch (err) { setMsg(msg, err.message, false); }
