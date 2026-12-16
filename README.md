@@ -38,9 +38,13 @@ Environment variables:
 - `EMAIL_MODE` (`outbox` by default): saves reminder emails to `data/email-outbox.jsonl`; open each draft from **Reminders → Local email outbox** to send it from your email app; no SMTP account required
 - Email reminders (SMTP mode): set `EMAIL_MODE=smtp`, then `SMTP_HOST`, `SMTP_PORT` (default 587/465), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `SMTP_SECURE=true` for implicit TLS
 
-For Gmail SMTP: set `SMTP_USER` to your Gmail address, `MAIL_FROM` to the same address, and `SMTP_PASS` to a 16-character Google App Password (Google Account → Security → 2-Step Verification → App passwords). The app loads `.env` automatically on start. `.env` and the local outbox are git-ignored.
+For automatic delivery without a Gmail app password, use Brevo: create a free Brevo account, verify a sender address, create an SMTP key, then set `EMAIL_MODE=smtp`, `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_USER=<Brevo login email>`, `SMTP_PASS=<Brevo SMTP key>`, `MAIL_FROM=<verified sender>`, `SMTP_SECURE=false`.
 
-- Admin can prepare due/baseline owner email drafts from **Reminders → Prepare due email drafts**. Drafts are addressed to the driver email provided at booking; confirming a booking copies that email onto the vehicle record. In outbox mode, open each draft under **Local email outbox** to send it from your email app.
+SendGrid equivalent: `SMTP_HOST=smtp.sendgrid.net`, `SMTP_PORT=587`, `SMTP_USER=apikey`, `SMTP_PASS=<SendGrid API key>`, `MAIL_FROM=<verified sender>`.
+
+The app loads `.env` automatically on start; restart after changing it. `.env` and the local outbox are git-ignored.
+
+- In outbox mode, admin prepares due/baseline owner email drafts from **Reminders → Prepare due email drafts** and opens each draft under **Local email outbox**. In SMTP mode, the button becomes **Send due emails now** and emails are sent automatically. Drafts are addressed to the driver email provided at booking; confirming a booking copies that email onto the vehicle record.
 
 ## Notes
 

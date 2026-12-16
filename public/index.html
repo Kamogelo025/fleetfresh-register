@@ -350,18 +350,18 @@
           </div>
         </div>
         <div class="card">
-          <h3>Prepare a test email draft (admin)</h3>
+          <h3 id="testEmailHeading">Prepare a test email draft (admin)</h3>
           <form id="testEmailForm" class="form-grid two admin-only">
             <label>Recipient email <input name="to" type="email" required placeholder="owner@example.com"></label>
             <div class="form-actions">
-              <button type="submit" class="btn">Prepare test draft</button>
+              <button id="testEmailBtn" type="submit" class="btn">Prepare test draft</button>
               <span id="testEmailMsg" class="msg"></span>
             </div>
           </form>
         </div>
         <div class="card">
           <h3>Local email outbox</h3>
-          <p class="muted small-note">Drafts are addressed to the driver email provided at booking. Click Open draft to send it from your email app.</p>
+          <p id="outboxHelp" class="muted small-note">Drafts are addressed to the driver email provided at booking. Click Open draft to send it from your email app.</p>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>Saved</th><th>To</th><th>Subject</th><th>Message</th><th>Draft</th></tr></thead>

@@ -4,6 +4,7 @@
   let me = null;
   let partnersCache = [];
   let vehiclesCache = [];
+  let emailDeliveryMode = "outbox";
 
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -524,14 +525,25 @@
   }
 
   // --- notifications ---
+  function emailButtonLabel() {
+    return emailDeliveryMode === "smtp" ? "Send due emails now" : "Prepare due email drafts";
+  }
+
   async function loadEmailConfig() {
     try {
       const r = await api("/api/email-reminders/config");
-      $("#emailConfigLine").textContent = r.mode === "outbox"
-        ? "Local outbox mode: draft reminders are saved here. Open a draft to send it from your email app; recipients are the driver emails from bookings."
-        : r.configured
-          ? `Email reminders are configured. Sender: ${r.from}`
-          : "Email reminders are not configured yet. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM in the environment.";
+      emailDeliveryMode = r.mode === "smtp" && r.configured ? "smtp" : "outbox";
+      $("#emailConfigLine").textContent = emailDeliveryMode === "smtp"
+        ? `Automatic email delivery is active. Sender: ${r.from}. Recipients are the driver emails from bookings.`
+        : r.mode === "smtp"
+          ? "SMTP mode is selected but not configured yet. Reminders are saved to the local outbox until SMTP credentials are added."
+          : "Local outbox mode: draft reminders are saved here. Open a draft to send it from your email app; recipients are the driver emails from bookings.";
+      $("#sendDueEmailsBtn").textContent = emailButtonLabel();
+      $("#testEmailHeading").textContent = emailDeliveryMode === "smtp" ? "Send a test email (admin)" : "Prepare a test email draft (admin)";
+      $("#testEmailBtn").textContent = emailDeliveryMode === "smtp" ? "Send test email" : "Prepare test draft";
+      $("#outboxHelp").textContent = emailDeliveryMode === "smtp"
+        ? "Saved drafts from outbox mode remain here. New reminders are sent automatically."
+        : "Drafts are addressed to the driver email provided at booking. Click Open draft to send it from your email app.";
     } catch (e) { $("#emailConfigLine").textContent = "Could not load email configuration."; }
     await loadOutbox();
   }
@@ -558,8 +570,8 @@
       btn.textContent = `Prepared ${r.queued || 0} draft(s), sent ${r.sent || 0}, failed ${r.failed || 0}`;
       await loadNotifications();
       await loadOutbox();
-      setTimeout(() => { btn.disabled = false; btn.textContent = "Send due emails now"; }, 1800);
-    } catch (e) { btn.disabled = false; btn.textContent = "Send due emails now"; alert(e.message); }
+      setTimeout(() => { btn.disabled = false; btn.textContent = emailButtonLabel(); }, 1800);
+    } catch (e) { btn.disabled = false; btn.textContent = emailButtonLabel(); alert(e.message); }
   });
 
   $("#testEmailForm").addEventListener("submit", async (e) => {
